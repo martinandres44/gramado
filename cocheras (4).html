@@ -1,0 +1,1648 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cocheras — Detalle de Cobros</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#0f1115;
+    --panel:#171a21;
+    --panel2:#1e222b;
+    --border:#2a2f3a;
+    --text:#e7e9ee;
+    --muted:#9099ab;
+    --accent:#4f8cff;
+    --green:#3ecf8e;
+    --red:#ff6b6b;
+    --amber:#ffb020;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);
+    color:var(--text);
+  }
+  .wrap{max-width:1200px;margin:0 auto;padding:20px 16px 60px;}
+  header{margin-bottom:18px;}
+  h1{font-size:22px;margin:0 0 4px;font-weight:700;}
+  .sub{color:var(--muted);font-size:13px;}
+
+  .tab-bar{
+    display:flex;
+    gap:8px;
+    margin-bottom:16px;
+    border-bottom:1px solid var(--border);
+  }
+  .tab-btn{
+    background:none;
+    border:none;
+    color:var(--muted);
+    padding:10px 4px;
+    margin-right:14px;
+    font-size:14px;
+    font-weight:600;
+    cursor:pointer;
+    border-bottom:2px solid transparent;
+    transition:color .15s, border-color .15s;
+  }
+  .tab-btn:hover{color:var(--text);}
+  .tab-btn.active{color:var(--text);border-bottom-color:var(--accent);}
+
+  .month-bar{
+    display:flex;
+    gap:10px;
+    align-items:center;
+    flex-wrap:wrap;
+    margin-bottom:16px;
+    padding:12px 14px;
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:10px;
+  }
+  .month-bar label{font-size:12px;color:var(--muted);white-space:nowrap;}
+  .month-bar select{min-width:170px;}
+  .btn{
+    background:var(--panel2);
+    border:1px solid var(--border);
+    color:var(--text);
+    padding:9px 14px;
+    border-radius:8px;
+    font-size:13px;
+    cursor:pointer;
+    white-space:nowrap;
+  }
+  .btn:hover{border-color:var(--accent);}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;}
+  .btn.primary:hover{opacity:.9;}
+  .btn.danger{color:var(--red);}
+  .btn.danger:hover{border-color:var(--red);}
+  .btn.ghost{background:none;}
+  .month-bar .spacer{flex:1;}
+  .storage-note{font-size:11px;color:var(--muted);width:100%;}
+
+  .kpis{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
+    gap:10px;
+    margin:18px 0;
+  }
+  .kpi{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:12px 14px;
+    cursor:pointer;
+    transition:border-color .15s, transform .1s;
+  }
+  .kpi:hover{border-color:var(--accent);}
+  .kpi:active{transform:scale(0.98);}
+  .kpi.active{border-color:var(--accent);background:var(--panel2);}
+  .kpi .label{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px;}
+  .kpi .value{font-size:19px;font-weight:700;}
+  .kpi .value.green{color:var(--green);}
+  .kpi .value.red{color:var(--red);}
+  .kpi .value.amber{color:var(--amber);}
+
+  .filtered-summary{
+    display:flex;
+    gap:18px;
+    flex-wrap:wrap;
+    align-items:center;
+    background:var(--panel2);
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:10px 14px;
+    margin-bottom:12px;
+    font-size:13px;
+  }
+  .filtered-summary .fs-item{white-space:nowrap;}
+  .filtered-summary .fs-item b{color:var(--text);}
+  .filtered-summary .fs-item.green b{color:var(--green);}
+  .filtered-summary .fs-item.red b{color:var(--red);}
+  .clear-filter{
+    margin-left:auto;
+    background:none;
+    border:1px solid var(--border);
+    color:var(--muted);
+    padding:5px 10px;
+    border-radius:6px;
+    font-size:12px;
+    cursor:pointer;
+  }
+  .clear-filter:hover{color:var(--text);border-color:var(--accent);}
+
+  .detail-panel{
+    position:fixed;
+    top:0; right:0; bottom:0;
+    width:min(380px, 90vw);
+    background:var(--panel);
+    border-left:1px solid var(--border);
+    box-shadow:-8px 0 24px rgba(0,0,0,.4);
+    padding:20px;
+    overflow-y:auto;
+    transform:translateX(100%);
+    transition:transform .2s ease;
+    z-index:50;
+  }
+  .detail-panel.open{transform:translateX(0);}
+  .detail-panel h2{font-size:17px;margin:0 0 2px;}
+  .detail-panel .dp-sub{color:var(--muted);font-size:12px;margin-bottom:16px;}
+  .detail-panel .dp-row{
+    display:flex;justify-content:space-between;
+    padding:8px 0;border-bottom:1px solid var(--border);
+    font-size:13px;
+  }
+  .detail-panel .dp-row span:first-child{color:var(--muted);}
+  .detail-panel .dp-close{
+    position:absolute;top:16px;right:16px;
+    background:none;border:none;color:var(--muted);
+    font-size:20px;cursor:pointer;line-height:1;
+  }
+  .detail-panel .dp-close:hover{color:var(--text);}
+  .overlay{
+    position:fixed;inset:0;background:rgba(0,0,0,.5);
+    opacity:0;pointer-events:none;transition:opacity .2s;z-index:40;
+  }
+  .overlay.open{opacity:1;pointer-events:auto;}
+  tbody tr{cursor:pointer;}
+
+  .modal{
+    position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(.96);
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:12px;
+    padding:22px;
+    width:min(420px, 90vw);
+    z-index:60;
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .15s, transform .15s;
+  }
+  .modal.open{opacity:1;pointer-events:auto;transform:translate(-50%,-50%) scale(1);}
+  .modal h3{margin:0 0 4px;font-size:16px;}
+  .modal .modal-sub{color:var(--muted);font-size:12px;margin-bottom:16px;}
+  .modal .field{margin-bottom:12px;}
+  .modal .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;}
+  .modal select, .modal input[type=number]{
+    width:100%;
+    background:var(--panel2);
+    border:1px solid var(--border);
+    color:var(--text);
+    padding:9px 10px;
+    border-radius:8px;
+    font-size:14px;
+    outline:none;
+  }
+  .modal select:focus, .modal input[type=number]:focus{border-color:var(--accent);}
+  .modal .modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;}
+  .modal .modal-error{color:var(--red);font-size:12px;margin-top:8px;display:none;}
+  .modal .modal-error.show{display:block;}
+
+  .controls{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    margin-bottom:14px;
+    align-items:center;
+  }
+  input[type=text]{
+    flex:1;
+    min-width:200px;
+    background:var(--panel2);
+    border:1px solid var(--border);
+    color:var(--text);
+    padding:9px 12px;
+    border-radius:8px;
+    font-size:14px;
+    outline:none;
+  }
+  input[type=text]:focus{border-color:var(--accent);}
+  select{
+    background:var(--panel2);
+    border:1px solid var(--border);
+    color:var(--text);
+    padding:9px 10px;
+    border-radius:8px;
+    font-size:13px;
+    outline:none;
+  }
+  .count{color:var(--muted);font-size:12px;white-space:nowrap;}
+
+  .table-scroll{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:10px;
+    overflow:auto;
+    max-height:70vh;
+  }
+  table{border-collapse:collapse;width:100%;font-size:13px;}
+  thead th{
+    position:sticky;top:0;
+    background:var(--panel2);
+    text-align:left;
+    padding:10px 12px;
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+    color:var(--muted);
+    border-bottom:1px solid var(--border);
+    cursor:pointer;
+    white-space:nowrap;
+    user-select:none;
+  }
+  thead th:hover{color:var(--text);}
+  tbody td{
+    padding:9px 12px;
+    border-bottom:1px solid var(--border);
+    white-space:nowrap;
+  }
+  tbody tr:hover{background:var(--panel2);}
+  tbody tr.row-empty td{color:var(--muted);font-style:italic;}
+  .num{text-align:right;font-variant-numeric:tabular-nums;}
+  .badge{
+    display:inline-block;
+    padding:2px 8px;
+    border-radius:20px;
+    font-size:11px;
+    font-weight:600;
+  }
+  .badge.ok{background:rgba(62,207,142,.15);color:var(--green);}
+  .badge.debt{background:rgba(255,107,107,.15);color:var(--red);}
+  .badge.empty{background:rgba(144,153,171,.15);color:var(--muted);}
+  .name-empty{color:var(--muted);font-style:italic;}
+  footer{margin-top:16px;color:var(--muted);font-size:11px;text-align:center;}
+  .toast{
+    position:fixed;bottom:20px;left:50%;transform:translateX(-50%);
+    background:var(--panel2);border:1px solid var(--border);
+    color:var(--text);padding:10px 18px;border-radius:8px;
+    font-size:13px;z-index:70;opacity:0;pointer-events:none;
+    transition:opacity .2s, transform .2s;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(-6px);}
+  .toast.error{border-color:var(--red);color:var(--red);}
+
+  /* ---- Liquidación ---- */
+  .liq-import-row{display:flex;gap:10px;flex-wrap:wrap;}
+  .origin-badge{
+    display:inline-block;padding:1px 7px;border-radius:5px;font-size:10px;font-weight:700;
+    text-transform:uppercase;letter-spacing:.03em;
+  }
+  .origin-badge.caja{background:rgba(62,207,142,.18);color:var(--green);}
+  .origin-badge.banco{background:rgba(79,140,255,.18);color:var(--accent);}
+  .liq-section-title{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);margin:22px 0 10px;}
+  .liq-cat-list{
+    background:var(--panel);border:1px solid var(--border);border-radius:10px;overflow:hidden;
+  }
+  .liq-cat-row{
+    display:flex;justify-content:space-between;gap:10px;
+    padding:9px 14px;font-size:13px;border-bottom:1px solid var(--border);
+  }
+  .liq-cat-row:last-child{border-bottom:none;}
+  .liq-cat-row.total{font-weight:700;background:var(--panel2);}
+  .liq-cat-row .amt{font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .liq-two-col{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+  @media (max-width:760px){.liq-two-col{grid-template-columns:1fr;}}
+  .liq-empty-state{
+    background:var(--panel);border:1px dashed var(--border);border-radius:10px;
+    padding:30px 20px;text-align:center;color:var(--muted);font-size:13px;
+  }
+  .liq-status-pill{
+    display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);
+    background:var(--panel2);border:1px solid var(--border);border-radius:20px;padding:4px 12px;
+  }
+  .liq-status-pill.ok{color:var(--green);}
+  .liq-status-pill.missing{color:var(--amber);}
+  .liq-note{
+    background:var(--panel2);border:1px solid var(--border);border-left:3px solid var(--amber);
+    border-radius:8px;padding:10px 14px;font-size:12px;color:var(--muted);margin-top:14px;
+  }
+  .modal.wide{width:min(480px,92vw);}
+  .checklist{display:flex;flex-direction:column;gap:8px;margin-bottom:4px;}
+  .checklist label{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;}
+  .checklist input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="pageTitle">🅿️ Cocheras — Detalle y Cobros</h1>
+    <div class="sub" id="subHeader">Planilla de pagos mensuales</div>
+  </header>
+
+  <div class="tab-bar">
+    <button class="tab-btn active" id="tabBtnCocheras">🅿️ Cocheras</button>
+    <button class="tab-btn" id="tabBtnLiquidacion">💰 Liquidación Financiera</button>
+  </div>
+
+  <div id="viewCocheras">
+
+  <div class="month-bar">
+    <label for="monthSelect">Mes</label>
+    <select id="monthSelect"></select>
+    <button class="btn danger ghost" id="deleteMonthBtn" title="Eliminar este mes">🗑 Eliminar mes</button>
+    <div class="spacer"></div>
+    <button class="btn primary" id="importBtn">⬆ Importar planilla (.xlsx)</button>
+    <input type="file" id="fileInput" accept=".xlsx,.xls" style="display:none;">
+    <div class="storage-note">Los meses importados se guardan automáticamente y quedan disponibles la próxima vez que abras esta app en Claude.</div>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="controls">
+    <input type="text" id="search" placeholder="Buscar por nombre, patente, ubicación o cochera...">
+    <select id="filterEstado">
+      <option value="">Todos los estados</option>
+      <option value="ocupada">Ocupadas</option>
+      <option value="vacia">Vacías</option>
+      <option value="deuda">Con deuda</option>
+      <option value="inutilizada">Inutilizadas / Anuladas</option>
+    </select>
+    <span class="count" id="count"></span>
+  </div>
+
+  <div class="filtered-summary" id="filteredSummary"></div>
+
+  <div class="table-scroll">
+    <table id="tbl">
+      <thead>
+        <tr>
+          <th data-key="n_cochera">N°</th>
+          <th data-key="ubicacion">Ubicación</th>
+          <th data-key="nombre">Nombre</th>
+          <th data-key="patente">Patente</th>
+          <th data-key="precio" class="num">Precio</th>
+          <th data-key="total_abonado" class="num">Abonado</th>
+          <th data-key="adeudado" class="num">Adeudado</th>
+          <th data-key="pagos_banco" class="num">Por banco</th>
+          <th data-key="ticket">Forma de pago</th>
+          <th data-key="tipo">Tipo</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+  <footer>Datos extraídos de la planilla "Cocheras" de cada archivo mensual · Solo lectura</footer>
+  </div><!-- /viewCocheras -->
+
+  <div id="viewLiquidacion" style="display:none;">
+
+    <div class="month-bar">
+      <label for="liqMonthSelect">Mes</label>
+      <select id="liqMonthSelect"></select>
+      <button class="btn danger ghost" id="liqDeleteMonthBtn" title="Eliminar este mes">🗑 Eliminar mes</button>
+      <div class="spacer"></div>
+      <div class="liq-import-row">
+        <button class="btn primary" id="liqImportCajaBtn">⬆ Importar Caja (.xlsx)</button>
+        <button class="btn primary" id="liqImportBancoBtn">⬆ Importar Banco (.xlsx)</button>
+      </div>
+      <input type="file" id="liqCajaFileInput" accept=".xlsx,.xls" style="display:none;">
+      <input type="file" id="liqBancoFileInput" accept=".xlsx,.xls" style="display:none;">
+      <div class="storage-note">Importá el archivo de Caja (hoja "Caja &lt;Mes&gt;") y el de Banco (una hoja por mes) para armar la liquidación de cada mes. Se guardan automáticamente.</div>
+    </div>
+
+    <div id="liqStatusRow" style="margin-bottom:14px;"></div>
+
+    <div id="liqContent"></div>
+
+  </div><!-- /viewLiquidacion -->
+
+</div>
+
+<div class="overlay" id="overlay"></div>
+
+<div class="detail-panel" id="detailPanel">
+  <button class="dp-close" id="dpClose">&times;</button>
+  <div id="dpContent"></div>
+</div>
+
+<div class="modal" id="importModal">
+  <h3>¿A qué mes corresponde esta planilla?</h3>
+  <div class="modal-sub" id="importModalFile"></div>
+  <div class="field">
+    <label>Mes</label>
+    <select id="modalMonth"></select>
+  </div>
+  <div class="field">
+    <label>Año</label>
+    <input type="number" id="modalYear" min="2000" max="2100">
+  </div>
+  <div class="modal-error" id="modalError"></div>
+  <div class="modal-actions">
+    <button class="btn ghost" id="modalCancel">Cancelar</button>
+    <button class="btn primary" id="modalConfirm">Importar</button>
+  </div>
+</div>
+
+<div class="modal" id="liqCajaModal">
+  <h3>¿A qué mes corresponde esta Caja?</h3>
+  <div class="modal-sub" id="liqCajaModalFile"></div>
+  <div class="field">
+    <label>Mes (detectado de la hoja "Caja &lt;Mes&gt;")</label>
+    <select id="liqCajaModalMonth"></select>
+  </div>
+  <div class="field">
+    <label>Año</label>
+    <input type="number" id="liqCajaModalYear" min="2000" max="2100">
+  </div>
+  <div class="modal-error" id="liqCajaModalError"></div>
+  <div class="modal-actions">
+    <button class="btn ghost" id="liqCajaModalCancel">Cancelar</button>
+    <button class="btn primary" id="liqCajaModalConfirm">Importar</button>
+  </div>
+</div>
+
+<div class="modal wide" id="liqBancoModal">
+  <h3>Meses detectados en el archivo de Banco</h3>
+  <div class="modal-sub" id="liqBancoModalFile"></div>
+  <div class="checklist" id="liqBancoModalChecklist"></div>
+  <div class="field">
+    <label>Año (se aplica a todos los meses tildados)</label>
+    <input type="number" id="liqBancoModalYear" min="2000" max="2100">
+  </div>
+  <div class="modal-error" id="liqBancoModalError"></div>
+  <div class="modal-actions">
+    <button class="btn ghost" id="liqBancoModalCancel">Cancelar</button>
+    <button class="btn primary" id="liqBancoModalConfirm">Importar</button>
+  </div>
+</div>
+
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SEED_MONTH_KEY = "2026-06";
+const SEED_MONTH_LABEL = "Junio 2026";
+const SEED_DATA = [{"n_cochera": 0, "ubicacion": null, "numero": null, "patente": null, "auto_color": null, "nombre": null, "telefono": null, "email": null, "precio": 0, "mensual_deuda": 0, "adeudado": 0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": null, "ticket": null, "tipo": "Auto"}, {"n_cochera": 1, "ubicacion": "3Sub suelo Frente", "numero": 1, "patente": "AC768XQ", "auto_color": null, "nombre": "Falcone Emiliano", "telefono": null, "email": null, "precio": 185000.0, "mensual_deuda": 185000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 185000.0, "pagos_banco": 185000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 2, "ubicacion": "3Sub suelo Frente", "numero": 2, "patente": "EMQ186", "auto_color": null, "nombre": "Tarula, Juan Carlos", "telefono": null, "email": null, "precio": 185000.0, "mensual_deuda": 185000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 185000.0, "pagos_banco": 0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 3, "ubicacion": "3Sub suelo Frente", "numero": 3, "patente": "MUB 916", "auto_color": null, "nombre": "Mendiguren, Martin", "telefono": null, "email": null, "precio": 185000.0, "mensual_deuda": 185000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 185000.0, "pagos_banco": 185000.0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 4, "ubicacion": "3Sub suelo Frente", "numero": 4, "patente": "GCK383", "auto_color": null, "nombre": "Couso, Sergio", "telefono": null, "email": null, "precio": 185000.0, "mensual_deuda": 185000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 185000.0, "pagos_banco": 185000.0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 5, "ubicacion": "3Sub suelo Frente", "numero": 5, "patente": "AC275GV", "auto_color": null, "nombre": "Alfonso, Javier (El Carvayo S.A.)", "telefono": null, "email": null, "precio": 185000.0, "mensual_deuda": 185000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 185000.0, "pagos_banco": 0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 6, "ubicacion": "3Sub suelo Frente", "numero": 6, "patente": "AG399CV", "auto_color": null, "nombre": "Porto, Walter", "telefono": null, "email": null, "precio": 185000.0, "mensual_deuda": 185000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 185000.0, "pagos_banco": 185000.0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 7, "ubicacion": "3°Sub suelo", "numero": 7, "patente": "AE623RS", "auto_color": null, "nombre": "Sandroni Mario", "telefono": null, "email": null, "precio": 168000.0, "mensual_deuda": 168000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 168000.0, "pagos_banco": 168000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 8, "ubicacion": "3°Sub suelo", "numero": 8, "patente": "FHD 620", "auto_color": null, "nombre": "Barzes, Melisa", "telefono": null, "email": null, "precio": 168000.0, "mensual_deuda": 168000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 168000.0, "pagos_banco": 0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 9, "ubicacion": "3 °Sub (Auto)", "numero": 9, "patente": "AD448GG", "auto_color": null, "nombre": "Ferraro Silvia", "telefono": null, "email": null, "precio": 155000.0, "mensual_deuda": 155000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 155000.0, "pagos_banco": 0, "obs": null, "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 10, "ubicacion": "3°Sub suelo", "numero": 10, "patente": "AC524MU", "auto_color": null, "nombre": "Napolitano, Lucas", "telefono": null, "email": null, "precio": 168000.0, "mensual_deuda": 168000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 168000.0, "pagos_banco": 0, "obs": null, "ticket": "Por banco", "tipo": "Auto"}, {"n_cochera": 11, "ubicacion": "3°Sub suelo", "numero": 11, "patente": "AD 533 KC", "auto_color": null, "nombre": "Sopranzetti Marcela", "telefono": null, "email": null, "precio": 168000.0, "mensual_deuda": 168000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 168000.0, "pagos_banco": 168000.0, "obs": null, "ticket": "Por banco", "tipo": "Auto"}, {"n_cochera": 12, "ubicacion": "3°Sub suelo", "numero": 12, "patente": "AA940EW", "auto_color": null, "nombre": "Diaz Arnaldo", "telefono": null, "email": null, "precio": 168000.0, "mensual_deuda": 168000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 168000.0, "pagos_banco": 168000.0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 13, "ubicacion": "3°Sub suelo", "numero": 13, "patente": "NBD 090", "auto_color": null, "nombre": "Garcia Regert, J. Carlos", "telefono": null, "email": null, "precio": 168000.0, "mensual_deuda": 168000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 168000.0, "pagos_banco": 0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 14, "ubicacion": "3°Sub suelo", "numero": 14, "patente": "OQD336", "auto_color": null, "nombre": "Cinosi, Claudio", "telefono": null, "email": null, "precio": 168000.0, "mensual_deuda": 168000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 168000.0, "pagos_banco": 168000.0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 15, "ubicacion": "3°Sub suelo", "numero": 15, "patente": "KPD813", "auto_color": null, "nombre": "Palanco, Cristian", "telefono": null, "email": null, "precio": 168000.0, "mensual_deuda": 168000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 168000.0, "pagos_banco": 168000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 16, "ubicacion": "3°Sub suelo", "numero": 16, "patente": null, "auto_color": null, "nombre": "NUEVA", "telefono": null, "email": null, "precio": 168000.0, "mensual_deuda": 60000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 60000.0, "pagos_banco": 0, "obs": "NUEVA", "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 17, "ubicacion": "3°Sub suelo", "numero": 17, "patente": "NCE 563", "auto_color": null, "nombre": "Medici, Omar", "telefono": null, "email": null, "precio": 168000.0, "mensual_deuda": 168000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 168000.0, "pagos_banco": 168000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 18, "ubicacion": "3°Sub suelo", "numero": 18, "patente": "AB 798 IH", "auto_color": null, "nombre": "Vertone, Nicolas", "telefono": null, "email": null, "precio": 168000.0, "mensual_deuda": 168000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 168000.0, "pagos_banco": 0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 19, "ubicacion": "3°Sub suelo", "numero": 19, "patente": null, "auto_color": null, "nombre": null, "telefono": null, "email": null, "precio": 168000.0, "mensual_deuda": 0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": null, "ticket": "Vacias", "tipo": "Auto"}, {"n_cochera": 20, "ubicacion": "3°Sub suelo", "numero": 20, "patente": "NYY 238", "auto_color": null, "nombre": "Catuagno, Nahuel", "telefono": null, "email": null, "precio": 168000.0, "mensual_deuda": 168000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 168000.0, "pagos_banco": 168000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 21, "ubicacion": "3°Sub suelo", "numero": 21, "patente": "CYN719", "auto_color": null, "nombre": "Cansino, Oscar", "telefono": null, "email": null, "precio": 152000.0, "mensual_deuda": 152000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 152000.0, "pagos_banco": 0, "obs": null, "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 22, "ubicacion": "INUTILIZADA", "numero": 1, "patente": null, "auto_color": null, "nombre": null, "telefono": null, "email": null, "precio": 0, "mensual_deuda": 0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": null, "ticket": "Inutilizada", "tipo": "Auto"}, {"n_cochera": 23, "ubicacion": "3°Sub suelo", "numero": 22, "patente": null, "auto_color": null, "nombre": "NUEVA", "telefono": null, "email": null, "precio": 168000.0, "mensual_deuda": 60000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 60000.0, "pagos_banco": 0, "obs": "NUEVA", "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 24, "ubicacion": "2°Sub Frente", "numero": 23, "patente": "HIG 591", "auto_color": null, "nombre": "Albini, Maria Veronica", "telefono": null, "email": null, "precio": 192000.0, "mensual_deuda": 192000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 192000.0, "pagos_banco": 0, "obs": null, "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 25, "ubicacion": "2°Sub Frente", "numero": 24, "patente": "MWE 573", "auto_color": null, "nombre": "Leoni, Hrve", "telefono": null, "email": null, "precio": 210000.0, "mensual_deuda": 210000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 210000.0, "pagos_banco": 0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 26, "ubicacion": "2°Sub Frente", "numero": 25, "patente": "AD 328 FP", "auto_color": null, "nombre": "Gesualdo, Nestor", "telefono": null, "email": null, "precio": 210000.0, "mensual_deuda": 210000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 210000.0, "pagos_banco": 210000.0, "obs": null, "ticket": "por banco", "tipo": "Auto"}, {"n_cochera": 27, "ubicacion": "2°Sub Frente", "numero": 26, "patente": "AD 457 SB", "auto_color": null, "nombre": "Alem, Ramiro", "telefono": null, "email": null, "precio": 210000.0, "mensual_deuda": 210000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 210000.0, "pagos_banco": 210000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 28, "ubicacion": "2°Sub Frente", "numero": 27, "patente": "NKW 479", "auto_color": null, "nombre": "Bec, Santiago", "telefono": null, "email": null, "precio": 210000.0, "mensual_deuda": 210000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 210000.0, "pagos_banco": 210000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 29, "ubicacion": "2°Sub Frente-Unica-Columna Escalera", "numero": 28, "patente": "IMV 501", "auto_color": null, "nombre": "Calvo, Facundo Manuel", "telefono": null, "email": null, "precio": 210000.0, "mensual_deuda": 210000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 210000.0, "pagos_banco": 0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 30, "ubicacion": "2° Subsuelo", "numero": 29, "patente": null, "auto_color": null, "nombre": "NUEVA", "telefono": null, "email": null, "precio": 185000.0, "mensual_deuda": 185000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 185000.0, "pagos_banco": 0, "obs": "NUEVA", "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 31, "ubicacion": "2°Subsuelo-Despues de Rampa", "numero": 30, "patente": "LPO 893", "auto_color": null, "nombre": "Daloia, Hugo", "telefono": null, "email": null, "precio": 185000.0, "mensual_deuda": 185000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 185000.0, "pagos_banco": 185000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 32, "ubicacion": "2°Subsuelo-Despues de Rampa", "numero": 31, "patente": "FVK 711", "auto_color": null, "nombre": "Olztein Guillermo", "telefono": null, "email": null, "precio": 185000.0, "mensual_deuda": 185000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 185000.0, "pagos_banco": 185000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 33, "ubicacion": "2°Subsuelo", "numero": 32, "patente": "AC714LD", "auto_color": null, "nombre": "Chena, Lilian Gimenez", "telefono": null, "email": null, "precio": 185000.0, "mensual_deuda": 185000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 185000.0, "pagos_banco": 185000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 34, "ubicacion": "2° Subsuelo", "numero": 33, "patente": "EBR 875", "auto_color": null, "nombre": "Franze, Claudio", "telefono": null, "email": null, "precio": 185000.0, "mensual_deuda": 185000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 185000.0, "pagos_banco": 185000.0, "obs": null, "ticket": "efect", "tipo": null}, {"n_cochera": 35, "ubicacion": "2° Subsuelo", "numero": 34, "patente": "JRB 411", "auto_color": null, "nombre": "Espinosa, Ruben", "telefono": null, "email": null, "precio": 169000.0, "mensual_deuda": 169000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 169000.0, "pagos_banco": 0, "obs": null, "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 36, "ubicacion": "2° Subsuelo", "numero": 35, "patente": null, "auto_color": null, "nombre": "Mazzini, Pablo", "telefono": null, "email": null, "precio": 185000.0, "mensual_deuda": 185000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 185000.0, "pagos_banco": 185000.0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 37, "ubicacion": "2° Subsuelo", "numero": 36, "patente": "AB984CN", "auto_color": null, "nombre": "Garcia, Daniel", "telefono": null, "email": null, "precio": 185000.0, "mensual_deuda": 185000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 185000.0, "pagos_banco": 185000.0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 38, "ubicacion": "2° Subsuelo", "numero": 37, "patente": "AC445JC", "auto_color": null, "nombre": "Cassin, Facundo", "telefono": null, "email": null, "precio": 185000.0, "mensual_deuda": 185000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 185000.0, "pagos_banco": 185000.0, "obs": null, "ticket": "Por banco", "tipo": "Auto"}, {"n_cochera": 39, "ubicacion": "2° Subsuelo", "numero": 38, "patente": "AB 389 IS", "auto_color": null, "nombre": "Riccitelli, Marina", "telefono": null, "email": null, "precio": 169000.0, "mensual_deuda": 169000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 169000.0, "pagos_banco": 0, "obs": null, "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 40, "ubicacion": "2° Subsuelo", "numero": 39, "patente": "AH567XE", "auto_color": null, "nombre": "Hernandez, Yoselin", "telefono": null, "email": null, "precio": 185000.0, "mensual_deuda": 185000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 185000.0, "pagos_banco": 0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 41, "ubicacion": "2° Subsuelo", "numero": 40, "patente": null, "auto_color": null, "nombre": null, "telefono": null, "email": null, "precio": 185000.0, "mensual_deuda": 0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": null, "ticket": "Vacias", "tipo": "Auto"}, {"n_cochera": 42, "ubicacion": "2° Subsuelo", "numero": 41, "patente": "AA076UW", "auto_color": null, "nombre": "Policia", "telefono": null, "email": 1, "precio": 360000.0, "mensual_deuda": 1050000.0, "adeudado": -1050000.0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": null, "ticket": "Policia", "tipo": "Auto"}, {"n_cochera": 43, "ubicacion": "2° Subsuelo", "numero": 42, "patente": "AH510QA", "auto_color": null, "nombre": "Laje, Ezequiel", "telefono": null, "email": null, "precio": 185000.0, "mensual_deuda": 185000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 185000.0, "pagos_banco": 185000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 44, "ubicacion": "2° Subsuelo", "numero": 43, "patente": "NNI 551", "auto_color": null, "nombre": "Rey, Juan Carlos", "telefono": null, "email": null, "precio": 185000.0, "mensual_deuda": 185000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 185000.0, "pagos_banco": 185000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 45, "ubicacion": "INUTILIZADA", "numero": 2, "patente": "INUTILIZADA", "auto_color": null, "nombre": null, "telefono": null, "email": null, "precio": 0, "mensual_deuda": 0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": null, "ticket": "Inutilizada", "tipo": "Auto"}, {"n_cochera": 46, "ubicacion": "2° Subsuelo", "numero": 44, "patente": "KWW 645", "auto_color": null, "nombre": "Schmidt, Elizabeth", "telefono": null, "email": null, "precio": 185000.0, "mensual_deuda": 185000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 185000.0, "pagos_banco": 185000.0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 47, "ubicacion": "1°Sub suelo Frente", "numero": 45, "patente": "AF699JO", "auto_color": null, "nombre": "Della Valle, Leonardo", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 48, "ubicacion": "1°Sub suelo Frente", "numero": 46, "patente": "AF 269 OC", "auto_color": null, "nombre": "Levi, Alberto", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 0, "obs": null, "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 49, "ubicacion": "1°Sub suelo Frente", "numero": 47, "patente": "GQP 979", "auto_color": null, "nombre": "Curani Felix", "telefono": null, "email": null, "precio": 210000.0, "mensual_deuda": 210000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 210000.0, "pagos_banco": 0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 50, "ubicacion": "1°Sub suelo Frente", "numero": 48, "patente": "AB 273 QN", "auto_color": null, "nombre": "Laino, Isabel", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "Por banco", "tipo": "Auto"}, {"n_cochera": 51, "ubicacion": "1°Sub suelo Frente", "numero": 49, "patente": "AD826YY", "auto_color": null, "nombre": "Mikkelsen Loth, Christian", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 52, "ubicacion": "1°Sub suelo Frente", "numero": 50, "patente": "LQE 947", "auto_color": null, "nombre": "Raff, Leonardo", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": "A53", "ubicacion": "1° Subsuelo", "numero": 51, "patente": "AD919SX", "auto_color": null, "nombre": "Iannece, Claudio Victor", "telefono": null, "email": null, "precio": 210000.0, "mensual_deuda": 210000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 210000.0, "pagos_banco": 210000.0, "obs": null, "ticket": "Por banco", "tipo": "Auto"}, {"n_cochera": 54, "ubicacion": "1° Subsuelo", "numero": 52, "patente": "AI 258 ZZ", "auto_color": null, "nombre": "Etchehon, Sergio", "telefono": null, "email": null, "precio": 220000.0, "mensual_deuda": 220000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 220000.0, "pagos_banco": 0, "obs": null, "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 55, "ubicacion": "1° Subsuelo", "numero": 53, "patente": "NCV 778", "auto_color": null, "nombre": "Baranowski, Hernan", "telefono": null, "email": null, "precio": 210000.0, "mensual_deuda": 210000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 210000.0, "pagos_banco": 210000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 56, "ubicacion": "1° Subsuelo", "numero": 54, "patente": "AG151WN", "auto_color": null, "nombre": "Spina, Juan", "telefono": null, "email": null, "precio": 210000.0, "mensual_deuda": 210000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 210000.0, "pagos_banco": 210000.0, "obs": null, "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 57, "ubicacion": "1° Subsuelo", "numero": 55, "patente": "MFN 507", "auto_color": null, "nombre": "Rossi, Diego", "telefono": null, "email": null, "precio": 210000.0, "mensual_deuda": 210000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 210000.0, "pagos_banco": 0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 58, "ubicacion": "1° Subsuelo", "numero": 56, "patente": "AB190OQ", "auto_color": null, "nombre": "Audinet (Pablo Guida)", "telefono": null, "email": null, "precio": 195000.0, "mensual_deuda": 195000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 195000.0, "pagos_banco": 0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 59, "ubicacion": "1° Subsuelo", "numero": 57, "patente": "AG907CY", "auto_color": null, "nombre": "Pintos, Pablo", "telefono": null, "email": null, "precio": 210000.0, "mensual_deuda": 210000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 210000.0, "pagos_banco": 210000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 60, "ubicacion": "1° Subsuelo", "numero": 58, "patente": "JJD 837", "auto_color": null, "nombre": "Saralegui Luis", "telefono": null, "email": null, "precio": 210000.0, "mensual_deuda": 210000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 210000.0, "pagos_banco": 0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 61, "ubicacion": "1° Subsuelo", "numero": 59, "patente": null, "auto_color": null, "nombre": "NUEVA", "telefono": null, "email": null, "precio": 210000.0, "mensual_deuda": 105000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 105000.0, "pagos_banco": 0, "obs": "NUEVA", "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 62, "ubicacion": "1° Subsuelo", "numero": 60, "patente": "AA268PO", "auto_color": null, "nombre": "Garcia Anderson, Fernando", "telefono": null, "email": null, "precio": 210000.0, "mensual_deuda": 210000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 210000.0, "pagos_banco": 210000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 63, "ubicacion": "1° Subsuelo", "numero": 61, "patente": "JGO 767", "auto_color": null, "nombre": "Beltrachini, Leonardo", "telefono": null, "email": null, "precio": 210000.0, "mensual_deuda": 210000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 210000.0, "pagos_banco": 210000.0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 64, "ubicacion": "1° Subsuelo", "numero": 62, "patente": "AD 260 RS", "auto_color": null, "nombre": "Rossetti, Alejandro", "telefono": null, "email": null, "precio": 210000.0, "mensual_deuda": 210000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 210000.0, "pagos_banco": 0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 65, "ubicacion": "1° Subsuelo", "numero": 63, "patente": null, "auto_color": null, "nombre": "Policia", "telefono": null, "email": 2, "precio": 360000.0, "mensual_deuda": 1050000.0, "adeudado": -1050000.0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": "Policia", "ticket": "Por Bco", "tipo": "Auto"}, {"n_cochera": 66, "ubicacion": "1° Subsuelo", "numero": 64, "patente": "AE913DE", "auto_color": null, "nombre": "Franco, Andres", "telefono": null, "email": null, "precio": 210000.0, "mensual_deuda": 210000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 210000.0, "pagos_banco": 210000.0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 67, "ubicacion": "1° Subsuelo", "numero": 65, "patente": "AD 148 JN", "auto_color": null, "nombre": "Laufer, Pablo", "telefono": null, "email": null, "precio": 210000.0, "mensual_deuda": 210000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 210000.0, "pagos_banco": 0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 68, "ubicacion": "ANULADA", "numero": 3, "patente": null, "auto_color": null, "nombre": null, "telefono": null, "email": null, "precio": 0, "mensual_deuda": 0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": null, "ticket": "Inutilizada", "tipo": "Auto"}, {"n_cochera": 69, "ubicacion": "1° Subsuelo", "numero": 66, "patente": "AE504YQ", "auto_color": null, "nombre": "Iturriaga Ariel", "telefono": null, "email": null, "precio": 210000.0, "mensual_deuda": 210000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 210000.0, "pagos_banco": 210000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 70, "ubicacion": "PB", "numero": 67, "patente": "EJQ 928", "auto_color": null, "nombre": "Vazquez  A", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 71, "ubicacion": "PB", "numero": 68, "patente": "AD033OK", "auto_color": null, "nombre": "Santagada", "telefono": null, "email": null, "precio": 210000.0, "mensual_deuda": 210000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 210000.0, "pagos_banco": 0, "obs": null, "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 72, "ubicacion": "PB", "numero": 69, "patente": "AE 876 LG", "auto_color": null, "nombre": "Fernandez Diego", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 73, "ubicacion": "PB", "numero": 70, "patente": "AD385XS", "auto_color": null, "nombre": "Oshiro Alejandro", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 0, "obs": null, "ticket": "efect", "tipo": "Auto"}, {"n_cochera": 74, "ubicacion": "PB", "numero": 71, "patente": "AF 152 DR", "auto_color": null, "nombre": "Alamos, Emanuel", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 75, "ubicacion": "PB-Pedro", "numero": 72, "patente": "OGH 940", "auto_color": null, "nombre": "Hirschmann, Pedro", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 76, "ubicacion": "PB", "numero": 73, "patente": "JQW 686", "auto_color": null, "nombre": "Garcia, Claudio", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 0, "obs": null, "ticket": "efect", "tipo": "Auto"}, {"n_cochera": 77, "ubicacion": "PB", "numero": 74, "patente": "AC820UC", "auto_color": null, "nombre": "Winifreda, Maria", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 460000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 460000.0, "pagos_banco": 460000.0, "obs": null, "ticket": "Por banco", "tipo": "Auto"}, {"n_cochera": 78, "ubicacion": "PB", "numero": 75, "patente": null, "auto_color": null, "nombre": "Perez Eduardo", "telefono": null, "email": null, "precio": 240000.0, "mensual_deuda": 240000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 240000.0, "pagos_banco": 240000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 79, "ubicacion": "PB", "numero": 76, "patente": "OMK 609", "auto_color": null, "nombre": "Villani, Carla (Castro Marcelo)", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "Por banco", "tipo": "Auto"}, {"n_cochera": "A80", "ubicacion": "PB", "numero": 77, "patente": "OTM 851", "auto_color": null, "nombre": "Garcia, Walter", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 81, "ubicacion": "PB", "numero": 78, "patente": "MZQ 865", "auto_color": null, "nombre": "Amado, Gerardo", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "por banco", "tipo": "Auto"}, {"n_cochera": 82, "ubicacion": "PB", "numero": 79, "patente": "JJQ 486", "auto_color": null, "nombre": "Barucca, Angel", "telefono": null, "email": null, "precio": 210000.0, "mensual_deuda": 210000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 210000.0, "pagos_banco": 0, "obs": null, "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 83, "ubicacion": "PB", "numero": 80, "patente": "AG520TC", "auto_color": null, "nombre": "Alvez de Lima,. Adrian", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 84, "ubicacion": "PB", "numero": 81, "patente": "AB972YX", "auto_color": null, "nombre": "Falke Julieta", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 85, "ubicacion": "PB", "numero": 82, "patente": "AD 590 RK", "auto_color": null, "nombre": "Enriquez, Julieta Soledad", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "Por banco", "tipo": "Auto"}, {"n_cochera": 86, "ubicacion": "PB - Fondo", "numero": 83, "patente": "HJA936", "auto_color": null, "nombre": "Dominguez, Leonardo", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 87, "ubicacion": "1°Piso Frente", "numero": 84, "patente": "AC725GU", "auto_color": null, "nombre": "Gonzalez Jose", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 88, "ubicacion": "1°Piso Frente", "numero": 85, "patente": "AH220BH", "auto_color": null, "nombre": "Peña, Romina", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "Por banco", "tipo": "Auto"}, {"n_cochera": 89, "ubicacion": "1°Piso Frente", "numero": 86, "patente": "AE828FL", "auto_color": null, "nombre": "Fernandez Antonio", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 90, "ubicacion": "1°Piso Frente", "numero": 87, "patente": "OHQ886", "auto_color": null, "nombre": "Meta, Daniel", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 91, "ubicacion": "1°Piso atras oficina", "numero": 88, "patente": "AG416DU", "auto_color": null, "nombre": "Della Valle, Leonado", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 92, "ubicacion": "1°Piso", "numero": 89, "patente": "AC787PM", "auto_color": null, "nombre": "Herz, Sergio Daniel", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 93, "ubicacion": "1°Piso", "numero": 90, "patente": "ORI 535", "auto_color": null, "nombre": "Del Valle, Andres", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 94, "ubicacion": "1°Piso", "numero": 91, "patente": "AF 911 BI", "auto_color": null, "nombre": "Cardozo, Alejandro", "telefono": null, "email": null, "precio": 210000.0, "mensual_deuda": 210000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 210000.0, "pagos_banco": 0, "obs": null, "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 95, "ubicacion": "1°Piso", "numero": 92, "patente": "PEI 942", "auto_color": "Focus -Gris", "nombre": "Manzanares, Enrique", "telefono": null, "email": null, "precio": 215000.0, "mensual_deuda": 215000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 215000.0, "pagos_banco": 0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 96, "ubicacion": "1°Piso", "numero": 93, "patente": "RKA 954", "auto_color": null, "nombre": "Riabec Osvaldo", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 97, "ubicacion": "1°Piso", "numero": 94, "patente": "AF752WJ", "auto_color": null, "nombre": "Cazaubon, Gaston", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "Efect", "tipo": "Auto"}, {"n_cochera": "98 (107)", "ubicacion": "1°Piso", "numero": 95, "patente": "GLS 293", "auto_color": null, "nombre": "Buselini, Gabriela", "telefono": null, "email": null, "precio": 220000.0, "mensual_deuda": 220000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 220000.0, "pagos_banco": 220000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 99, "ubicacion": "1°Piso", "numero": 96, "patente": "AH087QV", "auto_color": null, "nombre": "Bravo Martin", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 100, "ubicacion": "1°Piso", "numero": 97, "patente": "AF 658 RL", "auto_color": null, "nombre": "Audinet (Pablo Guida)", "telefono": null, "email": null, "precio": 215000.0, "mensual_deuda": 215000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 215000.0, "pagos_banco": 0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 101, "ubicacion": "1°Piso", "numero": 98, "patente": "OMX 607", "auto_color": null, "nombre": "Audinet (Pablo Guida)", "telefono": null, "email": null, "precio": 215000.0, "mensual_deuda": 215000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 215000.0, "pagos_banco": 0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 102, "ubicacion": "1°Piso", "numero": 99, "patente": "AC125ZV", "auto_color": null, "nombre": "Sobrino Jose", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 103, "ubicacion": "1°Piso", "numero": 100, "patente": "AB722RA", "auto_color": null, "nombre": "Sanchez Miceli", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 104, "ubicacion": "1°Piso", "numero": 101, "patente": "HYG 601", "auto_color": null, "nombre": "Ramirez, Jose", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 105, "ubicacion": "1°Piso", "numero": 102, "patente": "BJJ 914", "auto_color": null, "nombre": "Tizado", "telefono": null, "email": null, "precio": 0, "mensual_deuda": 0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": null, "ticket": "NO VA", "tipo": "Auto"}, {"n_cochera": 106, "ubicacion": "1°Piso- Pedro Camioneta Blanca", "numero": 103, "patente": "MIS 767", "auto_color": null, "nombre": "Hirschinan Pedro", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "por banco", "tipo": "Auto"}, {"n_cochera": 107, "ubicacion": "NO EXISTE", "numero": 4, "patente": null, "auto_color": null, "nombre": null, "telefono": null, "email": null, "precio": 0, "mensual_deuda": 0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": null, "ticket": "Inutilizada", "tipo": "Auto"}, {"n_cochera": 108, "ubicacion": "2°P Frente", "numero": 104, "patente": "AH 507 YI", "auto_color": null, "nombre": "Zapiola, Francisco", "telefono": null, "email": null, "precio": 225000.0, "mensual_deuda": 225000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 225000.0, "pagos_banco": 225000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 109, "ubicacion": "2°P Frente", "numero": 105, "patente": null, "auto_color": null, "nombre": "NUEVA", "telefono": null, "email": null, "precio": 215000.0, "mensual_deuda": 215000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 215000.0, "pagos_banco": 0, "obs": "NUEVA", "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 110, "ubicacion": "2°P Frente", "numero": 106, "patente": "AE553AF", "auto_color": null, "nombre": "Aberbach, Viviana", "telefono": null, "email": null, "precio": 215000.0, "mensual_deuda": 215000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 215000.0, "pagos_banco": 215000.0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 111, "ubicacion": "2°P Frente", "numero": 107, "patente": "AE 966 ZF", "auto_color": null, "nombre": "Novara, Ernesto", "telefono": null, "email": null, "precio": 215000.0, "mensual_deuda": 215000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 215000.0, "pagos_banco": 215000.0, "obs": null, "ticket": "efect", "tipo": "Auto"}, {"n_cochera": 112, "ubicacion": "2°P Frente", "numero": 108, "patente": "AE542QX", "auto_color": null, "nombre": "Altopiedi, Alejandro", "telefono": null, "email": null, "precio": 215000.0, "mensual_deuda": 215000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 215000.0, "pagos_banco": 215000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 113, "ubicacion": "2°P Frente-Columna Esc", "numero": 109, "patente": "AC 590 HT", "auto_color": null, "nombre": "Lossetti, Oscar", "telefono": null, "email": null, "precio": 215000.0, "mensual_deuda": 215000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 215000.0, "pagos_banco": 0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 114, "ubicacion": "2°P Frente-Columna Esc", "numero": 110, "patente": "JXS 025", "auto_color": null, "nombre": "Penazzato, Griselda", "telefono": null, "email": null, "precio": 215000.0, "mensual_deuda": 215000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 215000.0, "pagos_banco": 0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 115, "ubicacion": "2°P Frente-Dos primeras", "numero": 111, "patente": "IEZ 142", "auto_color": "Honda CRV Gris", "nombre": "Novara, Ernesto", "telefono": null, "email": null, "precio": 215000.0, "mensual_deuda": 215000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 215000.0, "pagos_banco": 215000.0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 116, "ubicacion": "2°P Frente-Dos primeras", "numero": 112, "patente": "AC412SE", "auto_color": null, "nombre": "Vicchio, Alejandra", "telefono": null, "email": null, "precio": 215000.0, "mensual_deuda": 215000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 215000.0, "pagos_banco": 215000.0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 117, "ubicacion": "2°P", "numero": 113, "patente": "JQR 079", "auto_color": null, "nombre": "Colla, Diego", "telefono": null, "email": null, "precio": 215000.0, "mensual_deuda": 215000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 215000.0, "pagos_banco": 215000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 118, "ubicacion": "2°P", "numero": 114, "patente": "AD709FB", "auto_color": null, "nombre": "De Marco Andrea", "telefono": null, "email": null, "precio": 225000.0, "mensual_deuda": 225000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 225000.0, "pagos_banco": 225000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 119, "ubicacion": "2°P", "numero": 115, "patente": "AF632QV", "auto_color": null, "nombre": "Derito, Horacio", "telefono": null, "email": null, "precio": 215000.0, "mensual_deuda": 215000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 215000.0, "pagos_banco": 215000.0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 120, "ubicacion": "2°P", "numero": 116, "patente": "AD623UD", "auto_color": null, "nombre": "Fernandez, Marcelo", "telefono": null, "email": null, "precio": 215000.0, "mensual_deuda": 215000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 215000.0, "pagos_banco": 215000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 121, "ubicacion": "2°P", "numero": 117, "patente": "WAN 586", "auto_color": null, "nombre": "Audinet (Pablo Guida)", "telefono": null, "email": null, "precio": 200000.0, "mensual_deuda": 200000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 200000.0, "pagos_banco": 0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": "A122", "ubicacion": "2°P", "numero": 118, "patente": "CXL130", "auto_color": null, "nombre": "Vazquez, Ricardo", "telefono": null, "email": null, "precio": 215000.0, "mensual_deuda": 215000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 215000.0, "pagos_banco": 215000.0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 123, "ubicacion": "2°P", "numero": 119, "patente": "OEY 386", "auto_color": null, "nombre": "Schermuk Carlos -ALBA COMPANIA", "telefono": null, "email": null, "precio": 215000.0, "mensual_deuda": 215000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 215000.0, "pagos_banco": 215000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 124, "ubicacion": "2°P", "numero": 120, "patente": "ADU 931", "auto_color": null, "nombre": "Gonzalez Gabriel", "telefono": null, "email": null, "precio": 215000.0, "mensual_deuda": 215000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 215000.0, "pagos_banco": 0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": "A125", "ubicacion": "2°P", "numero": 121, "patente": "OGL 368", "auto_color": null, "nombre": "Salguero SA", "telefono": null, "email": null, "precio": 225000.0, "mensual_deuda": 225000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 225000.0, "pagos_banco": 225000.0, "obs": null, "ticket": "Por banco", "tipo": "Auto"}, {"n_cochera": "A126", "ubicacion": "2°P", "numero": 122, "patente": "AA 595 VI", "auto_color": null, "nombre": "Salguero SA", "telefono": null, "email": null, "precio": 215000.0, "mensual_deuda": 215000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 215000.0, "pagos_banco": 215000.0, "obs": null, "ticket": "Por banco", "tipo": "SUV"}, {"n_cochera": 127, "ubicacion": "2°P", "numero": 123, "patente": "HYK 135", "auto_color": null, "nombre": "Dangelo", "telefono": null, "email": null, "precio": 193200.0, "mensual_deuda": 193200.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 193200.0, "pagos_banco": 0, "obs": null, "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 128, "ubicacion": "2°P", "numero": 124, "patente": "AB073SL", "auto_color": null, "nombre": "Dangelo", "telefono": null, "email": null, "precio": 193200.0, "mensual_deuda": 193200.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 193200.0, "pagos_banco": 0, "obs": null, "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 129, "ubicacion": "1°Piso Frente", "numero": 125, "patente": "HIR 431", "auto_color": null, "nombre": "Garcia, Monica", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 130, "ubicacion": "1°Piso Frente", "numero": 126, "patente": "AC 823 GR", "auto_color": null, "nombre": "Herz, Alejandro", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 131, "ubicacion": "2°P-Fondo", "numero": 127, "patente": "AD699VP", "auto_color": null, "nombre": "Gomez Martinez, Federico", "telefono": null, "email": null, "precio": 225000.0, "mensual_deuda": 225000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 225000.0, "pagos_banco": 225000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 132, "ubicacion": "2°P-Fondo", "numero": 128, "patente": "LSK 928", "auto_color": null, "nombre": "Guido, Mariano Ezequiel", "telefono": null, "email": null, "precio": 215000.0, "mensual_deuda": 215000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 215000.0, "pagos_banco": 215000.0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 133, "ubicacion": "Terraza", "numero": 129, "patente": null, "auto_color": null, "nombre": "Kaprelian, Miguel", "telefono": null, "email": null, "precio": 147000.0, "mensual_deuda": 147000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 147000.0, "pagos_banco": 0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 134, "ubicacion": "Terraza", "numero": 130, "patente": "AE 702 MZ", "auto_color": null, "nombre": "Aiello, María Florencia", "telefono": null, "email": null, "precio": 147000.0, "mensual_deuda": 147000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 147000.0, "pagos_banco": 147000.0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 135, "ubicacion": "Terraza", "numero": 131, "patente": "PAY531", "auto_color": null, "nombre": "Masman, Juan", "telefono": null, "email": null, "precio": 147000.0, "mensual_deuda": 147000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 147000.0, "pagos_banco": 147000.0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 136, "ubicacion": "Terraza", "numero": 132, "patente": "LZT 157", "auto_color": null, "nombre": "Mazzitelli, Julian", "telefono": null, "email": null, "precio": 134000.0, "mensual_deuda": 134000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 134000.0, "pagos_banco": 0, "obs": null, "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 137, "ubicacion": "3°P", "numero": 133, "patente": "AG 633 RS", "auto_color": null, "nombre": "Pagano, Cecilia", "telefono": null, "email": null, "precio": 180000.0, "mensual_deuda": 180000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 180000.0, "pagos_banco": 180000.0, "obs": null, "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 138, "ubicacion": "3°P", "numero": 134, "patente": "AH103LR", "auto_color": null, "nombre": "Acosta, Cesar Alejandro", "telefono": null, "email": null, "precio": 195000.0, "mensual_deuda": 195000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 195000.0, "pagos_banco": 195000.0, "obs": null, "ticket": "Por banco", "tipo": "Auto"}, {"n_cochera": 139, "ubicacion": "3°P", "numero": 135, "patente": "AC457QJ", "auto_color": null, "nombre": "Sacchi Eduardo", "telefono": null, "email": null, "precio": 180000.0, "mensual_deuda": 180000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 180000.0, "pagos_banco": 0, "obs": null, "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 140, "ubicacion": "3°P", "numero": 136, "patente": "AF 324 KD", "auto_color": null, "nombre": "Maza Leonardo", "telefono": null, "email": null, "precio": 195000.0, "mensual_deuda": 390000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 390000.0, "pagos_banco": 390000.0, "obs": null, "ticket": "Por banco", "tipo": "Auto"}, {"n_cochera": 141, "ubicacion": "3°P", "numero": 137, "patente": null, "auto_color": null, "nombre": "Gini, Adrian", "telefono": null, "email": null, "precio": 180000.0, "mensual_deuda": 180000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 180000.0, "pagos_banco": 0, "obs": null, "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 142, "ubicacion": "3°P", "numero": 138, "patente": "LZL 011", "auto_color": null, "nombre": "Politi, Maximiliano", "telefono": null, "email": null, "precio": 195000.0, "mensual_deuda": 195000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 195000.0, "pagos_banco": 195000.0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 143, "ubicacion": "3°P", "numero": 139, "patente": "AA185GP", "auto_color": null, "nombre": "Gini, Adrian", "telefono": null, "email": null, "precio": 180000.0, "mensual_deuda": 180000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 180000.0, "pagos_banco": 0, "obs": null, "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 144, "ubicacion": "3°P", "numero": 140, "patente": "AF 065 WT", "auto_color": null, "nombre": "Saconi, Lucas", "telefono": null, "email": null, "precio": 195000.0, "mensual_deuda": 195000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 195000.0, "pagos_banco": 195000.0, "obs": null, "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 145, "ubicacion": "3°P", "numero": 141, "patente": "AF570GU", "auto_color": null, "nombre": "Val, Santiago", "telefono": null, "email": null, "precio": 195000.0, "mensual_deuda": 195000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 195000.0, "pagos_banco": 0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 146, "ubicacion": "3°P", "numero": 142, "patente": "NLB860", "auto_color": null, "nombre": "Rodriguez Llaneza, Joaquin", "telefono": null, "email": null, "precio": 195000.0, "mensual_deuda": 195000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 195000.0, "pagos_banco": 195000.0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 147, "ubicacion": "3°P", "numero": 143, "patente": null, "auto_color": null, "nombre": "Antolini, Juan Ignacio", "telefono": null, "email": null, "precio": 195000.0, "mensual_deuda": 195000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 195000.0, "pagos_banco": 195000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 148, "ubicacion": "3°P", "numero": 144, "patente": "OTH191", "auto_color": null, "nombre": "Greco Gabriel", "telefono": null, "email": null, "precio": 180000.0, "mensual_deuda": 180000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 180000.0, "pagos_banco": 0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 149, "ubicacion": "3°P", "numero": 145, "patente": "AB481DQ", "auto_color": null, "nombre": "Marrou, Nahuel", "telefono": null, "email": null, "precio": 195000.0, "mensual_deuda": 195000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 195000.0, "pagos_banco": 195000.0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 150, "ubicacion": "3° Piso", "numero": 146, "patente": "AF690MG", "auto_color": null, "nombre": "Rodriguez, Nahuel", "telefono": null, "email": null, "precio": 195000.0, "mensual_deuda": 195000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 195000.0, "pagos_banco": 0, "obs": null, "ticket": "Efect", "tipo": null}, {"n_cochera": 151, "ubicacion": "3°P", "numero": 147, "patente": "AD 100 HY", "auto_color": null, "nombre": "Albornoz Juan", "telefono": null, "email": null, "precio": 195000.0, "mensual_deuda": 195000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 195000.0, "pagos_banco": 195000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 152, "ubicacion": "No alquilable", "numero": 5, "patente": null, "auto_color": null, "nombre": null, "telefono": null, "email": null, "precio": 0, "mensual_deuda": 0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": null, "ticket": "Inutilizada", "tipo": "Auto"}, {"n_cochera": 153, "ubicacion": "Desaparecio", "numero": 6, "patente": null, "auto_color": null, "nombre": null, "telefono": null, "email": null, "precio": 0, "mensual_deuda": 0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": null, "ticket": "Inutilizada", "tipo": "Auto"}, {"n_cochera": 154, "ubicacion": "Desaparecio-Cheque si hay motos", "numero": 7, "patente": "Motos", "auto_color": null, "nombre": null, "telefono": null, "email": null, "precio": 0, "mensual_deuda": 0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": null, "ticket": "Inutilizada", "tipo": "Auto"}, {"n_cochera": 155, "ubicacion": "3°P -Pared", "numero": 148, "patente": "NOD 447", "auto_color": null, "nombre": "Carelli, Marcos", "telefono": null, "email": null, "precio": 195000.0, "mensual_deuda": 195000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 195000.0, "pagos_banco": 195000.0, "obs": null, "ticket": "Por banco", "tipo": "Auto"}, {"n_cochera": 156, "ubicacion": "3°P -Pared", "numero": 149, "patente": "KWT 764", "auto_color": null, "nombre": "Acri, Lucas Ivan", "telefono": null, "email": null, "precio": 195000.0, "mensual_deuda": 195000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 195000.0, "pagos_banco": 195000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 157, "ubicacion": "3°P -Pared", "numero": 150, "patente": "AB546AG", "auto_color": null, "nombre": "Gebel, Gonzalo", "telefono": null, "email": null, "precio": 195000.0, "mensual_deuda": 195000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 195000.0, "pagos_banco": 195000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 158, "ubicacion": "3°P -Pared", "numero": 151, "patente": "IDS 679", "auto_color": null, "nombre": "Provenzano, Mario", "telefono": null, "email": null, "precio": 185000.0, "mensual_deuda": 185000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 185000.0, "pagos_banco": 185000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 159, "ubicacion": "3°P -Pared", "numero": 152, "patente": null, "auto_color": null, "nombre": "NUEVA", "telefono": null, "email": null, "precio": 195000.0, "mensual_deuda": 78000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 78000.0, "pagos_banco": 0, "obs": "NUEVA", "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 160, "ubicacion": "3°P -Pared", "numero": 153, "patente": "AH250GA", "auto_color": null, "nombre": "Boccazzi, Nicolas", "telefono": null, "email": null, "precio": 195000.0, "mensual_deuda": 195000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 195000.0, "pagos_banco": 195000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 161, "ubicacion": "3°P -Pared-primera", "numero": 154, "patente": "HDR 990", "auto_color": null, "nombre": "Colli, Pablo Daniel", "telefono": null, "email": null, "precio": 195000.0, "mensual_deuda": 195000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 195000.0, "pagos_banco": 0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 162, "ubicacion": "Terraza -quincho", "numero": 155, "patente": "AG 986 JN", "auto_color": null, "nombre": "Wronski, Miguel Luis", "telefono": null, "email": null, "precio": 147000.0, "mensual_deuda": 147000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 147000.0, "pagos_banco": 147000.0, "obs": null, "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 163, "ubicacion": "Terraza -quincho", "numero": 156, "patente": null, "auto_color": null, "nombre": null, "telefono": null, "email": "", "precio": 147000.0, "mensual_deuda": 0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": null, "ticket": "Vacias", "tipo": "Auto"}, {"n_cochera": 164, "ubicacion": "3 Sub-Frente", "numero": 157, "patente": "NBE712", "auto_color": null, "nombre": "Astaco, Silvia", "telefono": null, "email": null, "precio": 185000.0, "mensual_deuda": 185000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 185000.0, "pagos_banco": 185000.0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 165, "ubicacion": "3°Sub suelo ( entre 7 y 8)", "numero": 158, "patente": "AC847ZV", "auto_color": null, "nombre": "Tolosa Pablo", "telefono": null, "email": null, "precio": 168000.0, "mensual_deuda": 168000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 168000.0, "pagos_banco": 168000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 166, "ubicacion": "3°Sub Suelo-Pared", "numero": 159, "patente": "IXU 083", "auto_color": null, "nombre": "Fernandez Diego", "telefono": null, "email": null, "precio": 168000.0, "mensual_deuda": 168000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 168000.0, "pagos_banco": 168000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 167, "ubicacion": "3°Sub Suelo-Pared", "numero": 160, "patente": "FOQ 958", "auto_color": null, "nombre": "Cazaubon Gaston", "telefono": null, "email": null, "precio": 168000.0, "mensual_deuda": 168000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 168000.0, "pagos_banco": 168000.0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 168, "ubicacion": "3°Sub Suelo-Pared", "numero": 161, "patente": "AD 968 FX", "auto_color": null, "nombre": "Noriega, Alejandro", "telefono": null, "email": null, "precio": 168000.0, "mensual_deuda": 168000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 168000.0, "pagos_banco": 0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 169, "ubicacion": "3°Sub Suelo-Pared", "numero": 162, "patente": "LIO 274", "auto_color": null, "nombre": "Ghio, Gustavo", "telefono": null, "email": null, "precio": 168000.0, "mensual_deuda": 168000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 168000.0, "pagos_banco": 168000.0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 170, "ubicacion": "3°Sub Suelo-Pared", "numero": 163, "patente": "PAL130", "auto_color": null, "nombre": "Buero, Roberto", "telefono": null, "email": null, "precio": 168000.0, "mensual_deuda": 168000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 168000.0, "pagos_banco": 168000.0, "obs": null, "ticket": "Por banco", "tipo": "Auto"}, {"n_cochera": 171, "ubicacion": "3°Sub Suelo-Pared", "numero": 164, "patente": "OTC 169", "auto_color": null, "nombre": "Paier, Eugenia", "telefono": null, "email": null, "precio": 152000.0, "mensual_deuda": 152000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 152000.0, "pagos_banco": 0, "obs": null, "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 172, "ubicacion": "3°Sub Suelo-Pared", "numero": 165, "patente": "AC 341 CB", "auto_color": null, "nombre": "Moran, Gerardo", "telefono": null, "email": null, "precio": 168000.0, "mensual_deuda": 168000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 168000.0, "pagos_banco": 168000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 173, "ubicacion": "2°Sub Suelo Pared", "numero": 166, "patente": "PQE 256", "auto_color": null, "nombre": "Tolosa, Ruben", "telefono": null, "email": null, "precio": 185000.0, "mensual_deuda": 185000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 185000.0, "pagos_banco": 0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 174, "ubicacion": "2°Sub Suelo Pared", "numero": 167, "patente": "JUC 731", "auto_color": null, "nombre": "Filipelli Ruben", "telefono": null, "email": null, "precio": 185000.0, "mensual_deuda": 185000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 185000.0, "pagos_banco": 185000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 175, "ubicacion": "2°Sub Suelo Pared", "numero": 168, "patente": "AG212DR", "auto_color": null, "nombre": "Filomeno, Gonzalo", "telefono": null, "email": null, "precio": 185000.0, "mensual_deuda": 185000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 185000.0, "pagos_banco": 185000.0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 176, "ubicacion": "2°Sub Suelo Pared", "numero": 169, "patente": "AA998WQ", "auto_color": null, "nombre": "Francone, Lucas", "telefono": null, "email": null, "precio": 185000.0, "mensual_deuda": 185000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 185000.0, "pagos_banco": 185000.0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 177, "ubicacion": "2°Sub Suelo Pared", "numero": 170, "patente": "AD490KQ", "auto_color": null, "nombre": "Brito, Agustina", "telefono": null, "email": null, "precio": 185000.0, "mensual_deuda": 185000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 185000.0, "pagos_banco": 185000.0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 178, "ubicacion": "2°Sub Suelo Pared", "numero": 171, "patente": "AD 675 SN", "auto_color": null, "nombre": "Figueroa, Nancy", "telefono": null, "email": null, "precio": 185000.0, "mensual_deuda": 185000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 185000.0, "pagos_banco": 185000.0, "obs": null, "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 179, "ubicacion": "2°Sub Suelo Pared", "numero": 172, "patente": "AB352HV", "auto_color": null, "nombre": "Bertacchini, Mariano", "telefono": null, "email": null, "precio": 185000.0, "mensual_deuda": 185000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 185000.0, "pagos_banco": 185000.0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 180, "ubicacion": "1°Sub suelo pared", "numero": 173, "patente": "NZI 996", "auto_color": null, "nombre": "Reffino Pereyra, Francisco", "telefono": null, "email": null, "precio": 210000.0, "mensual_deuda": 210000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 210000.0, "pagos_banco": 210000.0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 181, "ubicacion": "1°Sub suelo pared", "numero": 174, "patente": null, "auto_color": null, "nombre": "Dayan, Silvia", "telefono": "", "email": null, "precio": 210000.0, "mensual_deuda": 210000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 210000.0, "pagos_banco": 210000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 182, "ubicacion": "1°Sub suelo pared", "numero": 175, "patente": null, "auto_color": null, "nombre": "NUEVA", "telefono": null, "email": null, "precio": 210000.0, "mensual_deuda": 210000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 210000.0, "pagos_banco": 0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 183, "ubicacion": "1°Sub suelo pared", "numero": 176, "patente": "AD299GI", "auto_color": null, "nombre": "Brito. Gustavo", "telefono": null, "email": null, "precio": 220000.0, "mensual_deuda": 220000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 220000.0, "pagos_banco": 220000.0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 184, "ubicacion": "1°Sub suelo pared", "numero": 177, "patente": "JGI 213", "auto_color": null, "nombre": "Kumuru, Marta", "telefono": null, "email": null, "precio": 210000.0, "mensual_deuda": 210000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 210000.0, "pagos_banco": 210000.0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 185, "ubicacion": "1°Sub suelo pared", "numero": 178, "patente": "LQX 509", "auto_color": null, "nombre": "Lisotto, Carmelo", "telefono": null, "email": null, "precio": 210000.0, "mensual_deuda": 210000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 210000.0, "pagos_banco": 210000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 186, "ubicacion": "1°Sub suelo pared", "numero": 179, "patente": "CLB 370", "auto_color": null, "nombre": "Geracitano Esteban", "telefono": null, "email": null, "precio": 210000.0, "mensual_deuda": 210000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 210000.0, "pagos_banco": 210000.0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": "A187", "ubicacion": "1 Piso -Pared-Primera", "numero": 180, "patente": "LRA 759", "auto_color": null, "nombre": "Mancini Gonzalo", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 188, "ubicacion": "1 Piso -Pared", "numero": 181, "patente": "AC356CN", "auto_color": null, "nombre": "Cervigni, Adrian", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 189, "ubicacion": "1 Piso -Pared", "numero": 182, "patente": "AG 453 OO", "auto_color": null, "nombre": "Barak, Esteban", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "Por banco", "tipo": "Auto"}, {"n_cochera": 190, "ubicacion": "1 Piso -pared", "numero": 183, "patente": "MWP 340", "auto_color": null, "nombre": "Guzman, Hernan", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "Por banco", "tipo": "Auto"}, {"n_cochera": 191, "ubicacion": "1 Piso -pared", "numero": 184, "patente": "AD054QY", "auto_color": null, "nombre": "Nave, Ana", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "Por banco", "tipo": "Auto"}, {"n_cochera": 192, "ubicacion": "TANQUE", "numero": 8, "patente": "TANQUE", "auto_color": null, "nombre": null, "telefono": null, "email": null, "precio": 0, "mensual_deuda": 0, "adeudado": 0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": null, "ticket": "tanque", "tipo": "Auto"}, {"n_cochera": 193, "ubicacion": "1° Piso Fondo", "numero": 185, "patente": "LJO 907", "auto_color": "Eco sport", "nombre": "Ruiz Migone, Emanuel", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "Por banco", "tipo": "Auto"}, {"n_cochera": 194, "ubicacion": "1° Piso Fondo - Moviles", "numero": 186, "patente": "AE 140 QE", "auto_color": "500 L rojo", "nombre": "Amaral, Denise", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "Efec", "tipo": "Auto"}, {"n_cochera": 195, "ubicacion": "1 Piso Fondo - Moviles", "numero": 187, "patente": "JMI 666", "auto_color": null, "nombre": "Dotta, Maria Eugenia", "telefono": null, "email": null, "precio": 210000.0, "mensual_deuda": 210000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 210000.0, "pagos_banco": 0, "obs": null, "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 196, "ubicacion": "1° Piso Fondo - Moviles", "numero": 1, "patente": null, "auto_color": null, "nombre": "Administrador x2", "telefono": null, "email": null, "precio": 180000.0, "mensual_deuda": 180000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 180000.0, "pagos_banco": 0, "obs": "Moviles", "ticket": "S/T", "tipo": null}, {"n_cochera": "A197", "ubicacion": "1° Piso Fondo", "numero": 188, "patente": "AE816FN", "auto_color": null, "nombre": "Fernandez, Oscar Anibal", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": "A198", "ubicacion": "1 Piso Fondo-Ranflat -Keego", "numero": 189, "patente": "1 auto", "auto_color": null, "nombre": "Ranflat SA", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": "A 199", "ubicacion": "1 Piso Fondo-Ranflat -Keego", "numero": 190, "patente": "1 auto", "auto_color": null, "nombre": "Ranflat SA", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 230000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 200, "ubicacion": null, "numero": 191, "patente": null, "auto_color": null, "nombre": "Lucero, Ines", "telefono": null, "email": null, "precio": 230000.0, "mensual_deuda": 230000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 230000.0, "pagos_banco": 0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 201, "ubicacion": "1 Piso -Policia - C 98", "numero": 192, "patente": "ISA 913", "auto_color": null, "nombre": "Policia", "telefono": null, "email": 3, "precio": 360000.0, "mensual_deuda": 1050000.0, "adeudado": -1050000.0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": "Por Bco", "ticket": "Policia", "tipo": "Auto"}, {"n_cochera": 202, "ubicacion": "1 Piso -Policia - C 99", "numero": 193, "patente": "FLG 828", "auto_color": null, "nombre": "Policia", "telefono": null, "email": 4, "precio": 360000.0, "mensual_deuda": 1050000.0, "adeudado": -1050000.0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": "Por Bco", "ticket": "Policia", "tipo": "Auto"}, {"n_cochera": 203, "ubicacion": "Policia-PB Pared", "numero": 194, "patente": "FLG 834", "auto_color": null, "nombre": "Policia", "telefono": null, "email": 5, "precio": 360000.0, "mensual_deuda": 1050000.0, "adeudado": -1050000.0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": "Por Bco", "ticket": "Policia", "tipo": "Auto"}, {"n_cochera": 204, "ubicacion": "Policia-PB Pared", "numero": 195, "patente": "ODN 319", "auto_color": null, "nombre": "Policia", "telefono": null, "email": 6, "precio": 360000.0, "mensual_deuda": 1050000.0, "adeudado": -1050000.0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": "Por Bco", "ticket": "Policia", "tipo": "Auto"}, {"n_cochera": 205, "ubicacion": "Policia-PB Pared", "numero": 196, "patente": "FLG 822", "auto_color": null, "nombre": "Policia", "telefono": null, "email": 7, "precio": 360000.0, "mensual_deuda": 1050000.0, "adeudado": -1050000.0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": "Por Bco", "ticket": "Policia", "tipo": "Auto"}, {"n_cochera": 206, "ubicacion": "INUTILIZADA", "numero": 9, "patente": null, "auto_color": null, "nombre": null, "telefono": null, "email": null, "precio": 0, "mensual_deuda": 0, "adeudado": 0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": null, "ticket": "Inutilizada", "tipo": "Auto"}, {"n_cochera": 207, "ubicacion": "INUTILIZADA", "numero": 10, "patente": null, "auto_color": null, "nombre": null, "telefono": null, "email": null, "precio": 0, "mensual_deuda": 0, "adeudado": 0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": null, "ticket": "Inutilizada", "tipo": "Auto"}, {"n_cochera": 208, "ubicacion": "INUTILIZADA", "numero": 11, "patente": null, "auto_color": null, "nombre": null, "telefono": null, "email": null, "precio": 0, "mensual_deuda": 0, "adeudado": 0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": null, "ticket": "Inutilizada", "tipo": "Auto"}, {"n_cochera": 209, "ubicacion": "Anulada", "numero": 12, "patente": null, "auto_color": null, "nombre": null, "telefono": null, "email": null, "precio": 0, "mensual_deuda": 0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": null, "ticket": "Inutilizada", "tipo": "Auto"}, {"n_cochera": 210, "ubicacion": "2°P -Pared ( primera)", "numero": 197, "patente": "ISP 600", "auto_color": null, "nombre": "liporace, Federico", "telefono": null, "email": null, "precio": 215000.0, "mensual_deuda": 215000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 215000.0, "pagos_banco": 215000.0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 211, "ubicacion": "2°P Pared", "numero": 198, "patente": "AG 853 KZ", "auto_color": null, "nombre": "Alegre, Azul", "telefono": null, "email": null, "precio": 215000.0, "mensual_deuda": 215000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 215000.0, "pagos_banco": 215000.0, "obs": null, "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 212, "ubicacion": "2°P Pared", "numero": 199, "patente": null, "auto_color": null, "nombre": "Loscocco", "telefono": null, "email": null, "precio": 215000.0, "mensual_deuda": 215000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 215000.0, "pagos_banco": 215000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 213, "ubicacion": "2°P Pared", "numero": 200, "patente": "AC820RA", "auto_color": null, "nombre": "Berisso Luis", "telefono": null, "email": null, "precio": 215000.0, "mensual_deuda": 215000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 215000.0, "pagos_banco": 215000.0, "obs": null, "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 214, "ubicacion": "2°P Pared", "numero": 201, "patente": "IGF 556", "auto_color": null, "nombre": "Luppino, Roque", "telefono": null, "email": null, "precio": 215000.0, "mensual_deuda": 215000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 215000.0, "pagos_banco": 0, "obs": null, "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 215, "ubicacion": "2°P -Tano-Pero estaciona al fondo 1P -", "numero": 202, "patente": "AA 608 GE", "auto_color": null, "nombre": "Dell Drefice, Antonio", "telefono": null, "email": null, "precio": 190000.0, "mensual_deuda": 190000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 190000.0, "pagos_banco": 0, "obs": null, "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 216, "ubicacion": null, "numero": 14, "patente": null, "auto_color": null, "nombre": null, "telefono": null, "email": null, "precio": 0, "mensual_deuda": 0, "adeudado": 0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": null, "ticket": "Inutilizada", "tipo": "Auto"}, {"n_cochera": 217, "ubicacion": null, "numero": 15, "patente": null, "auto_color": null, "nombre": null, "telefono": null, "email": null, "precio": 0, "mensual_deuda": 0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": null, "ticket": "Inutilizada", "tipo": "Auto"}, {"n_cochera": 218, "ubicacion": "COCHERA MOVIL", "numero": 2, "patente": null, "auto_color": null, "nombre": "Panadero", "telefono": null, "email": null, "precio": 210000.0, "mensual_deuda": 210000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 210000.0, "pagos_banco": 0, "obs": null, "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 219, "ubicacion": "COCHERA MOVIL", "numero": null, "patente": null, "auto_color": null, "nombre": null, "telefono": null, "email": null, "precio": 0, "mensual_deuda": 0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": null, "ticket": null, "tipo": "Auto"}, {"n_cochera": 220, "ubicacion": "Moto Harley", "numero": 1, "patente": "DPX 449", "auto_color": "harley", "nombre": "Fornaso Alfredo", "telefono": 1, "email": null, "precio": 168000.0, "mensual_deuda": 168000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 168000.0, "pagos_banco": 168000.0, "obs": "moto", "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 221, "ubicacion": "Moto", "numero": 2, "patente": null, "auto_color": null, "nombre": null, "telefono": 2, "email": null, "precio": 147000.0, "mensual_deuda": 0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": "moto", "ticket": "Vacias", "tipo": "Auto"}, {"n_cochera": 222, "ubicacion": "Moto 3°  Piso -", "numero": 3, "patente": null, "auto_color": null, "nombre": "Gelmini, Julio", "telefono": 3, "email": null, "precio": 168000.0, "mensual_deuda": 168000.0, "adeudado": -168000.0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": "moto", "ticket": "NUEVA", "tipo": "Auto"}, {"n_cochera": 223, "ubicacion": "Moto, 1° Subsuelo", "numero": 4, "patente": "A 121 AUX", "auto_color": null, "nombre": "Saralegui Luis", "telefono": 4, "email": null, "precio": 135000.0, "mensual_deuda": 135000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 135000.0, "pagos_banco": 0, "obs": "moto", "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 224, "ubicacion": "Moto 3P", "numero": 5, "patente": "A 20 FAI", "auto_color": null, "nombre": "Molinari, Oscar", "telefono": 5, "email": null, "precio": 147000.0, "mensual_deuda": 147000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 147000.0, "pagos_banco": 147000.0, "obs": "moto", "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 225, "ubicacion": "Motos 3°P Yamaha", "numero": 6, "patente": "DRN 294", "auto_color": "Roja  tbien 155", "nombre": "Carelli, Dante", "telefono": 6, "email": null, "precio": 168000.0, "mensual_deuda": 168000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 168000.0, "pagos_banco": 168000.0, "obs": "moto", "ticket": "Por Banco", "tipo": "Auto"}, {"n_cochera": 226, "ubicacion": "Motos 3°P", "numero": 7, "patente": "A 173 EBF", "auto_color": null, "nombre": "Mazzini, Pablo", "telefono": 7, "email": null, "precio": 147000.0, "mensual_deuda": 147000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 147000.0, "pagos_banco": 147000.0, "obs": "moto", "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 227, "ubicacion": "Moto", "numero": 8, "patente": "A 233 BCR", "auto_color": null, "nombre": "Duran, Cesar", "telefono": 8, "email": null, "precio": 168000.0, "mensual_deuda": 168000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 168000.0, "pagos_banco": 168000.0, "obs": "moto", "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 228, "ubicacion": "Moto", "numero": 9, "patente": "A076NCI", "auto_color": null, "nombre": "Pereira, Aaron Gaspar", "telefono": 9, "email": null, "precio": 147000.0, "mensual_deuda": 147000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 147000.0, "pagos_banco": 0, "obs": "moto", "ticket": "efec", "tipo": "Auto"}, {"n_cochera": 229, "ubicacion": "Moto 3 Piso", "numero": 10, "patente": "A206CEB", "auto_color": null, "nombre": "Mutti, Alejandro", "telefono": 10, "email": null, "precio": 147000.0, "mensual_deuda": 147000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 147000.0, "pagos_banco": 147000.0, "obs": "moto", "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 230, "ubicacion": "3° P - Honda Falcon", "numero": 11, "patente": "609JKL", "auto_color": null, "nombre": "Rocchi, Pablo", "telefono": 11, "email": null, "precio": 154000.0, "mensual_deuda": 154000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 154000.0, "pagos_banco": 0, "obs": "moto", "ticket": "S/T", "tipo": null}, {"n_cochera": 231, "ubicacion": "Moto 3P", "numero": 12, "patente": null, "auto_color": null, "nombre": null, "telefono": 12, "email": null, "precio": 147000.0, "mensual_deuda": 0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": "moto", "ticket": "Vacias", "tipo": "Auto"}, {"n_cochera": 232, "ubicacion": "Moto 3P", "numero": 13, "patente": null, "auto_color": null, "nombre": null, "telefono": 13, "email": null, "precio": 147000.0, "mensual_deuda": 0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": "moto", "ticket": "Vacias", "tipo": "Auto"}, {"n_cochera": 233, "ubicacion": "Moto C. 9 (Hija Ferraro)", "numero": 14, "patente": null, "auto_color": null, "nombre": "Hija de Ferraro (C 9)", "telefono": 14, "email": null, "precio": 135000.0, "mensual_deuda": 135000.0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 135000.0, "pagos_banco": 0, "obs": null, "ticket": "S/T", "tipo": "Auto"}, {"n_cochera": 234, "ubicacion": "Moto 3 Piso", "numero": 15, "patente": null, "auto_color": null, "nombre": null, "telefono": 15, "email": null, "precio": 147000.0, "mensual_deuda": 0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": null, "ticket": "Vacias", "tipo": "Auto"}, {"n_cochera": 235, "ubicacion": "Moto 1° Piso", "numero": 16, "patente": null, "auto_color": null, "nombre": null, "telefono": 16, "email": null, "precio": 147000.0, "mensual_deuda": 0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": "Movil", "ticket": "Vacias", "tipo": "Auto"}, {"n_cochera": 236, "ubicacion": null, "numero": null, "patente": null, "auto_color": null, "nombre": null, "telefono": null, "email": null, "precio": 0, "mensual_deuda": 0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": "Movil", "ticket": null, "tipo": "Auto"}, {"n_cochera": 237, "ubicacion": null, "numero": null, "patente": null, "auto_color": null, "nombre": null, "telefono": null, "email": null, "precio": 0, "mensual_deuda": 0, "adeudado": 0.0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": "Movil", "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 238, "ubicacion": null, "numero": null, "patente": null, "auto_color": null, "nombre": null, "telefono": null, "email": null, "precio": 0, "mensual_deuda": 0, "adeudado": 0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": "Movil", "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 239, "ubicacion": null, "numero": null, "patente": null, "auto_color": null, "nombre": null, "telefono": null, "email": null, "precio": 0, "mensual_deuda": 0, "adeudado": 0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": "Movil", "ticket": "A confirmar", "tipo": "Auto"}, {"n_cochera": 240, "ubicacion": null, "numero": null, "patente": null, "auto_color": null, "nombre": null, "telefono": null, "email": null, "precio": 0, "mensual_deuda": 0, "adeudado": 0, "modalidad_pago": null, "total_abonado": 0, "pagos_banco": 0, "obs": "Movil", "ticket": "A confirmar", "tipo": "Auto"}];
+
+const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const COLUMN_KEYS = ["n_cochera","ubicacion","numero","patente","auto_color","nombre","telefono","email","precio","mensual_deuda","adeudado","modalidad_pago","total_abonado","pagos_banco","obs","ticket","tipo"];
+
+let MONTHS = {}; // { "2026-06": { label:"Junio 2026", data:[...] } }
+let currentMonthKey = null;
+let sortKey = 'n_cochera';
+let sortDir = 1;
+let activeKpi = null;
+let pendingImport = null; // { rows, filename }
+
+const fmt = n => {
+  if (n === null || n === undefined) return "-";
+  return new Intl.NumberFormat('es-AR', {style:'currency', currency:'ARS', maximumFractionDigits:0}).format(n);
+};
+
+function showToast(msg, isError){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (isError ? ' error' : '');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => { t.classList.remove('show'); }, 3200);
+}
+
+// ---------- Persistent storage helpers ----------
+async function storageAvailable(){
+  return typeof window.storage !== 'undefined';
+}
+
+async function getMonthsIndex(){
+  try{
+    const r = await window.storage.get('cocheras_months_index', false);
+    return r ? JSON.parse(r.value) : [];
+  }catch(e){ return []; }
+}
+
+async function saveMonthsIndex(idx){
+  try{
+    await window.storage.set('cocheras_months_index', JSON.stringify(idx), false);
+  }catch(e){ console.error('No se pudo guardar el índice de meses', e); }
+}
+
+async function saveMonth(key, label, data){
+  MONTHS[key] = { label, data };
+  if (!(await storageAvailable())) return;
+  try{
+    await window.storage.set('cocheras_month_' + key, JSON.stringify(data), false);
+    const idx = await getMonthsIndex();
+    const existing = idx.find(m => m.key === key);
+    if (existing) existing.label = label; else idx.push({key, label});
+    idx.sort((a,b) => a.key.localeCompare(b.key));
+    await saveMonthsIndex(idx);
+  }catch(e){
+    console.error('No se pudo guardar el mes de forma persistente', e);
+    showToast('Se importó, pero no se pudo guardar de forma persistente.', true);
+  }
+}
+
+async function deleteMonthStorage(key){
+  if (!(await storageAvailable())) return;
+  try{
+    await window.storage.delete('cocheras_month_' + key, false);
+  }catch(e){ /* key may not have existed */ }
+  const idx = await getMonthsIndex();
+  await saveMonthsIndex(idx.filter(m => m.key !== key));
+}
+
+async function loadAllMonths(){
+  MONTHS[SEED_MONTH_KEY] = { label: SEED_MONTH_LABEL, data: SEED_DATA };
+
+  if (!(await storageAvailable())){
+    return;
+  }
+  const idx = await getMonthsIndex();
+  if (!idx.find(m => m.key === SEED_MONTH_KEY)){
+    // first run: persist the seed month so it survives across sessions
+    await saveMonth(SEED_MONTH_KEY, SEED_MONTH_LABEL, SEED_DATA);
+  }
+  const idx2 = await getMonthsIndex();
+  for (const m of idx2){
+    if (m.key === SEED_MONTH_KEY) { MONTHS[m.key].label = m.label; continue; }
+    try{
+      const r = await window.storage.get('cocheras_month_' + m.key, false);
+      if (r) MONTHS[m.key] = { label: m.label, data: JSON.parse(r.value) };
+    }catch(e){ /* skip missing */ }
+  }
+}
+
+// ---------- Excel import & parsing ----------
+function guessMonthYearFromFilename(name){
+  const out = { monthIdx: null, year: null };
+  const yearMatch = name.match(/20\d{2}/);
+  if (yearMatch) out.year = parseInt(yearMatch[0]);
+  const lower = name.toLowerCase();
+  for (let i=0;i<MESES.length;i++){
+    if (lower.includes(MESES[i].toLowerCase())) { out.monthIdx = i; break; }
+  }
+  if (out.monthIdx === null){
+    const dm = name.match(/(\d{1,2})[-_](\d{1,2})/);
+    if (dm){
+      const m = parseInt(dm[2]);
+      if (m>=1 && m<=12) out.monthIdx = m-1;
+    }
+  }
+  return out;
+}
+
+function parseCocherasWorkbook(workbook){
+  const sheetName = workbook.SheetNames.find(n => n.toLowerCase().includes('cochera'));
+  if (!sheetName){
+    throw new Error('No se encontró una hoja llamada "Cocheras" en el archivo.');
+  }
+  const ws = workbook.Sheets[sheetName];
+  const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:null, raw:true});
+
+  let headerIdx = -1;
+  for (let i=0;i<rows.length;i++){
+    const cell = rows[i][0];
+    if (typeof cell === 'string' && cell.toLowerCase().includes('cochera')){
+      headerIdx = i;
+      break;
+    }
+  }
+  if (headerIdx === -1){
+    throw new Error('No se pudo ubicar la fila de encabezados ("N° Cochera") dentro de la hoja "Cocheras".');
+  }
+
+  const data = [];
+  for (let i=headerIdx+1; i<rows.length; i++){
+    const row = rows[i];
+    const nCochera = row ? row[0] : null;
+    // La tabla real de cocheras termina apenas la columna "N° Cochera" viene vacía;
+    // lo que sigue debajo es un bloque de totales/resumen (VACÍAS, INUTILIZADAS, etc.)
+    // que reutiliza las mismas columnas de precio/adeudado y no debe importarse.
+    if (nCochera === null || nCochera === undefined || nCochera === '') break;
+    const d = {};
+    COLUMN_KEYS.forEach((k, idx) => { d[k] = row[idx] !== undefined ? row[idx] : null; });
+    ['precio','mensual_deuda','adeudado','total_abonado','pagos_banco'].forEach(k=>{
+      if (d[k] === null || d[k] === undefined || d[k] === '') d[k] = 0;
+      else if (typeof d[k] !== 'number') d[k] = Number(d[k]) || 0;
+    });
+    ['ubicacion','patente','auto_color','nombre','telefono','email','modalidad_pago','obs','ticket','tipo'].forEach(k=>{
+      if (typeof d[k] === 'string') d[k] = d[k].trim();
+    });
+    data.push(d);
+  }
+  if (!data.length){
+    throw new Error('La hoja "Cocheras" no tiene filas de datos debajo del encabezado.');
+  }
+  return data;
+}
+
+document.getElementById('importBtn').addEventListener('click', () => {
+  document.getElementById('fileInput').click();
+});
+
+document.getElementById('fileInput').addEventListener('change', async (ev) => {
+  const file = ev.target.files[0];
+  ev.target.value = '';
+  if (!file) return;
+  try{
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, {type:'array', cellDates:true});
+    const rows = parseCocherasWorkbook(wb);
+    pendingImport = { rows, filename: file.name };
+    openImportModal(file.name);
+  }catch(err){
+    showToast('Error al leer el archivo: ' + err.message, true);
+  }
+});
+
+function openImportModal(filename){
+  document.getElementById('importModalFile').textContent = filename;
+  const monthSel = document.getElementById('modalMonth');
+  monthSel.innerHTML = MESES.map((m,i) => `<option value="${i}">${m}</option>`).join('');
+  const guess = guessMonthYearFromFilename(filename);
+  const existingKeys = Object.keys(MONTHS).sort();
+  const lastKey = existingKeys[existingKeys.length-1];
+  let defaultYear = guess.year;
+  let defaultMonthIdx = guess.monthIdx;
+  if (defaultYear === null || defaultMonthIdx === null){
+    if (lastKey){
+      const [y,m] = lastKey.split('-').map(Number);
+      let ny = y, nm = m; // next month after last
+      nm += 1;
+      if (nm > 12){ nm = 1; ny += 1; }
+      defaultYear = defaultYear ?? ny;
+      defaultMonthIdx = defaultMonthIdx ?? (nm-1);
+    } else {
+      defaultYear = defaultYear ?? new Date().getFullYear();
+      defaultMonthIdx = defaultMonthIdx ?? new Date().getMonth();
+    }
+  }
+  monthSel.value = defaultMonthIdx;
+  document.getElementById('modalYear').value = defaultYear;
+  document.getElementById('modalError').classList.remove('show');
+  document.getElementById('importModal').classList.add('open');
+  document.getElementById('overlay').classList.add('open');
+}
+
+function closeImportModal(){
+  document.getElementById('importModal').classList.remove('open');
+  document.getElementById('overlay').classList.remove('open');
+  pendingImport = null;
+}
+
+document.getElementById('modalCancel').addEventListener('click', closeImportModal);
+
+document.getElementById('modalConfirm').addEventListener('click', async () => {
+  if (!pendingImport) return;
+  const monthIdx = parseInt(document.getElementById('modalMonth').value);
+  const year = parseInt(document.getElementById('modalYear').value);
+  if (!year || year < 2000 || year > 2100){
+    const e = document.getElementById('modalError');
+    e.textContent = 'Ingresá un año válido.';
+    e.classList.add('show');
+    return;
+  }
+  const key = `${year}-${String(monthIdx+1).padStart(2,'0')}`;
+  const label = `${MESES[monthIdx]} ${year}`;
+
+  if (MONTHS[key] && !confirm(`Ya existe un mes "${MONTHS[key].label}" cargado. ¿Reemplazar sus datos con esta planilla?`)){
+    return;
+  }
+
+  await saveMonth(key, label, pendingImport.rows);
+  closeImportModal();
+  renderMonthSelector();
+  switchMonth(key);
+  showToast(`Se importó "${label}" (${pendingImport.rows ? pendingImport.rows.length : 0} cocheras).`);
+});
+
+document.getElementById('deleteMonthBtn').addEventListener('click', async () => {
+  if (!currentMonthKey) return;
+  const label = MONTHS[currentMonthKey].label;
+  if (!confirm(`¿Eliminar los datos de "${label}"? Esta acción no se puede deshacer.`)) return;
+  delete MONTHS[currentMonthKey];
+  await deleteMonthStorage(currentMonthKey);
+  const keys = Object.keys(MONTHS).sort();
+  if (!keys.length){
+    // restore seed so the app never ends up empty
+    await saveMonth(SEED_MONTH_KEY, SEED_MONTH_LABEL, SEED_DATA);
+  }
+  renderMonthSelector();
+  const remaining = Object.keys(MONTHS).sort();
+  switchMonth(remaining[remaining.length-1]);
+  showToast(`Se eliminó "${label}".`);
+});
+
+// ---------- Month selector ----------
+function renderMonthSelector(){
+  const sel = document.getElementById('monthSelect');
+  const keys = Object.keys(MONTHS).sort();
+  sel.innerHTML = keys.map(k => `<option value="${k}">${MONTHS[k].label}</option>`).join('');
+  sel.value = currentMonthKey;
+}
+
+function switchMonth(key){
+  if (!MONTHS[key]) return;
+  currentMonthKey = key;
+  document.getElementById('monthSelect').value = key;
+  document.getElementById('subHeader').textContent = `Planilla de pagos mensuales — ${MONTHS[key].label}`;
+  document.getElementById('search').value = '';
+  document.getElementById('filterEstado').value = '';
+  activeKpi = null;
+  renderKPIs(MONTHS[key].data);
+  applyFiltersAndRender();
+}
+
+document.getElementById('monthSelect').addEventListener('change', (ev) => {
+  switchMonth(ev.target.value);
+});
+
+// ---------- Domain logic (per-month data) ----------
+function estadoDe(d){
+  const ub = (d.ubicacion||"").toLowerCase();
+  const tk = (d.ticket||"").toLowerCase();
+  if (tk === 'inutilizada' || ub.includes('inutilizada') || ub.includes('anulada') || ub.includes('no existe')) return 'inutilizada';
+  if (tk === 'vacias' || (!d.nombre && !d.patente && (d.precio||0) > 0)) return 'vacia';
+  if ((d.adeudado||0) < 0) return 'deuda';
+  if (d.nombre) return 'ocupada';
+  return 'otro';
+}
+
+const KPI_DEFS = [
+  {key:'total', label:'Cocheras totales', cls:'', filterEstado:''},
+  {key:'ocupada', label:'Ocupadas', cls:'green', filterEstado:'ocupada'},
+  {key:'vacia', label:'Vacías', cls:'amber', filterEstado:'vacia'},
+  {key:'deuda_count', label:'Con deuda', cls:'red', filterEstado:'deuda'},
+  {key:'inutilizada', label:'Inutilizadas', cls:'', filterEstado:'inutilizada'},
+];
+
+function renderKPIs(rows){
+  const ocupadas = rows.filter(d => estadoDe(d) === 'ocupada').length;
+  const vacias = rows.filter(d => estadoDe(d) === 'vacia').length;
+  const inutilizadas = rows.filter(d => estadoDe(d) === 'inutilizada').length;
+  const conDeuda = rows.filter(d => (d.adeudado||0) < 0).length;
+  const totalAbonado = rows.reduce((s,d)=> s + (d.total_abonado||0), 0);
+  const totalAdeudado = rows.reduce((s,d)=> s + (d.adeudado||0), 0);
+  const totalPorBanco = rows.reduce((s,d)=> s + (d.pagos_banco||0), 0);
+
+  const counts = {total: rows.length, ocupada: ocupadas, vacia: vacias, deuda_count: conDeuda, inutilizada: inutilizadas};
+
+  const clickableHtml = KPI_DEFS.map(k =>
+    `<div class="kpi ${activeKpi===k.filterEstado && k.filterEstado!=='' ? 'active':''} ${activeKpi===null && k.key==='total' ? 'active':''}" data-filter="${k.filterEstado}">
+      <div class="label">${k.label}</div>
+      <div class="value ${k.cls}">${counts[k.key]}</div>
+    </div>`
+  ).join('');
+
+  const staticHtml = `
+    <div class="kpi" style="cursor:default;"><div class="label">Total abonado</div><div class="value green">${fmt(totalAbonado)}</div></div>
+    <div class="kpi" style="cursor:default;"><div class="label">Total adeudado</div><div class="value red">${fmt(totalAdeudado)}</div></div>
+    <div class="kpi" style="cursor:default;"><div class="label">Cobrado por banco</div><div class="value">${fmt(totalPorBanco)}</div></div>
+  `;
+
+  document.getElementById('kpis').innerHTML = clickableHtml + staticHtml;
+
+  document.querySelectorAll('.kpi[data-filter]').forEach(el => {
+    el.addEventListener('click', () => {
+      const f = el.dataset.filter;
+      activeKpi = f === '' ? null : f;
+      document.getElementById('filterEstado').value = f;
+      applyFiltersAndRender();
+    });
+  });
+}
+
+function renderFilteredSummary(rows, hasActiveFilter){
+  const el = document.getElementById('filteredSummary');
+  if (!hasActiveFilter){
+    el.style.display = 'none';
+    return;
+  }
+  el.style.display = 'flex';
+  const totalAbonado = rows.reduce((s,d)=> s + (d.total_abonado||0), 0);
+  const totalAdeudado = rows.reduce((s,d)=> s + (d.adeudado||0), 0);
+  const totalPorBanco = rows.reduce((s,d)=> s + (d.pagos_banco||0), 0);
+  const totalPrecio = rows.reduce((s,d)=> s + (d.precio||0), 0);
+
+  el.innerHTML = `
+    <span class="fs-item">Filtrado: <b>${rows.length}</b> cocheras</span>
+    <span class="fs-item">Precio total: <b>${fmt(totalPrecio)}</b></span>
+    <span class="fs-item green">Abonado: <b>${fmt(totalAbonado)}</b></span>
+    <span class="fs-item red">Adeudado: <b>${fmt(totalAdeudado)}</b></span>
+    <span class="fs-item">Por banco: <b>${fmt(totalPorBanco)}</b></span>
+    <button class="clear-filter" id="clearFilterBtn">Limpiar filtros ✕</button>
+  `;
+  document.getElementById('clearFilterBtn').addEventListener('click', () => {
+    document.getElementById('search').value = '';
+    document.getElementById('filterEstado').value = '';
+    activeKpi = null;
+    applyFiltersAndRender();
+  });
+}
+
+function renderTable(rows){
+  const tbody = document.getElementById('tbody');
+  if (!rows.length){
+    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:24px;">Sin resultados</td></tr>`;
+    document.getElementById('count').textContent = '0 cocheras';
+    return;
+  }
+  tbody.innerHTML = rows.map((d, i) => {
+    const estado = estadoDe(d);
+    const isEmpty = estado === 'vacia' || estado === 'inutilizada';
+    let adeudadoBadge = '';
+    if ((d.adeudado||0) < 0){
+      adeudadoBadge = `<span class="badge debt">${fmt(d.adeudado)}</span>`;
+    } else if (isEmpty){
+      adeudadoBadge = `<span class="badge empty">—</span>`;
+    } else {
+      adeudadoBadge = `<span class="badge ok">$0</span>`;
+    }
+    const nombreCell = d.nombre ? d.nombre : `<span class="name-empty">${estado === 'inutilizada' ? 'Inutilizada' : estado === 'vacia' ? 'Vacía' : '—'}</span>`;
+    return `<tr class="${isEmpty ? 'row-empty':''}" data-idx="${i}">
+      <td>${d.n_cochera ?? '-'}</td>
+      <td>${d.ubicacion || '-'}</td>
+      <td>${nombreCell}</td>
+      <td>${d.patente || '-'}</td>
+      <td class="num">${d.precio ? fmt(d.precio) : '-'}</td>
+      <td class="num">${d.total_abonado ? fmt(d.total_abonado) : '-'}</td>
+      <td class="num">${adeudadoBadge}</td>
+      <td class="num">${d.pagos_banco ? fmt(d.pagos_banco) : '-'}</td>
+      <td>${d.ticket || '-'}</td>
+      <td>${d.tipo || '-'}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('count').textContent = `${rows.length} cocheras`;
+
+  tbody.querySelectorAll('tr[data-idx]').forEach(tr => {
+    tr.addEventListener('click', () => openDetail(rows[parseInt(tr.dataset.idx)]));
+  });
+}
+
+function openDetail(d){
+  const estado = estadoDe(d);
+  const estadoLabel = {ocupada:'Ocupada', vacia:'Vacía', inutilizada:'Inutilizada / Anulada', deuda:'Con deuda', otro:'—'}[estado] || '—';
+  const fields = [
+    ['Ubicación', d.ubicacion || '-'],
+    ['Número interno', d.numero ?? '-'],
+    ['Patente', d.patente || '-'],
+    ['Auto / Color', d.auto_color || '-'],
+    ['Teléfono', d.telefono || '-'],
+    ['Precio mensual', fmt(d.precio)],
+    ['Mensual + deuda', fmt(d.mensual_deuda)],
+    ['Adeudado', fmt(d.adeudado)],
+    ['Total abonado', fmt(d.total_abonado)],
+    ['Pagos por banco', fmt(d.pagos_banco)],
+    ['Forma de pago', d.ticket || '-'],
+    ['Observaciones', d.obs || '-'],
+    ['Tipo', d.tipo || '-'],
+  ];
+  document.getElementById('dpContent').innerHTML = `
+    <h2>Cochera ${d.n_cochera ?? '-'} — ${d.nombre || 'Sin nombre'}</h2>
+    <div class="dp-sub">Estado: ${estadoLabel}</div>
+    ${fields.map(([k,v]) => `<div class="dp-row"><span>${k}</span><span>${v}</span></div>`).join('')}
+  `;
+  document.getElementById('detailPanel').classList.add('open');
+  document.getElementById('overlay').classList.add('open');
+}
+
+function closeDetail(){
+  document.getElementById('detailPanel').classList.remove('open');
+  document.getElementById('overlay').classList.remove('open');
+}
+document.getElementById('dpClose').addEventListener('click', closeDetail);
+document.getElementById('overlay').addEventListener('click', () => {
+  closeDetail();
+  closeImportModal();
+  closeLiqCajaModal();
+  closeLiqBancoModal();
+});
+
+function applyFiltersAndRender(){
+  if (!currentMonthKey) return;
+  const DATA = MONTHS[currentMonthKey].data;
+  const q = document.getElementById('search').value.trim().toLowerCase();
+  const filterEstado = document.getElementById('filterEstado').value;
+  activeKpi = filterEstado || null;
+
+  let rows = DATA.filter(d => {
+    if (q){
+      const hay = [d.n_cochera, d.ubicacion, d.nombre, d.patente, d.ticket].join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    if (filterEstado){
+      const e = estadoDe(d);
+      if (filterEstado === 'ocupada' && !(e === 'ocupada')) return false;
+      if (filterEstado === 'vacia' && e !== 'vacia') return false;
+      if (filterEstado === 'deuda' && !((d.adeudado||0) < 0)) return false;
+      if (filterEstado === 'inutilizada' && e !== 'inutilizada') return false;
+    }
+    return true;
+  });
+
+  rows = rows.slice().sort((a,b) => {
+    let va = a[sortKey], vb = b[sortKey];
+    if (va === null || va === undefined) va = '';
+    if (vb === null || vb === undefined) vb = '';
+    if (typeof va === 'string') va = va.toLowerCase();
+    if (typeof vb === 'string') vb = vb.toLowerCase();
+    if (va < vb) return -1*sortDir;
+    if (va > vb) return 1*sortDir;
+    return 0;
+  });
+
+  const hasActiveFilter = !!q || !!filterEstado;
+  renderTable(rows);
+  renderFilteredSummary(rows, hasActiveFilter);
+  renderKPIActiveState();
+}
+
+function renderKPIActiveState(){
+  document.querySelectorAll('.kpi[data-filter]').forEach(el => {
+    const f = el.dataset.filter;
+    const isActive = (activeKpi === f) || (activeKpi === null && f === '');
+    el.classList.toggle('active', isActive);
+  });
+}
+
+document.querySelectorAll('thead th').forEach(th => {
+  th.addEventListener('click', () => {
+    const key = th.dataset.key;
+    if (sortKey === key) sortDir *= -1; else { sortKey = key; sortDir = 1; }
+    applyFiltersAndRender();
+  });
+});
+
+document.getElementById('search').addEventListener('input', applyFiltersAndRender);
+document.getElementById('filterEstado').addEventListener('change', applyFiltersAndRender);
+
+// ================================================================
+// ==================  TABS (Cocheras / Liquidación)  ============
+// ================================================================
+document.getElementById('tabBtnCocheras').addEventListener('click', () => switchTab('cocheras'));
+document.getElementById('tabBtnLiquidacion').addEventListener('click', () => switchTab('liquidacion'));
+
+function switchTab(tab){
+  const isCocheras = tab === 'cocheras';
+  document.getElementById('viewCocheras').style.display = isCocheras ? '' : 'none';
+  document.getElementById('viewLiquidacion').style.display = isCocheras ? 'none' : '';
+  document.getElementById('tabBtnCocheras').classList.toggle('active', isCocheras);
+  document.getElementById('tabBtnLiquidacion').classList.toggle('active', !isCocheras);
+  document.getElementById('pageTitle').textContent = isCocheras ? '🅿️ Cocheras — Detalle y Cobros' : '💰 Liquidación Financiera';
+}
+
+// ================================================================
+// ==================  LIQUIDACIÓN FINANCIERA  ====================
+// ================================================================
+let LIQ_MONTHS = {}; // { "2026-06": { label, caja:{...}|null, banco:{...}|null } }
+let liqCurrentMonthKey = null;
+let pendingLiqCaja = null;
+let pendingLiqBanco = null;
+let liqAllTx = [];
+let liqSortKey = 'fecha';
+let liqSortDir = 1;
+
+const LIQ_INGRESO_MERGE = [
+  ['Cocheras (todos los canales)', ['Cocheras (ticket)','Cocheras (sin ticket)']],
+  ['Reloj (todos los canales)', ['Reloj (ticket)','Reloj (sin ticket)','Reloj (transferencia electrónica)']],
+  ['Ajustes y diferencias a favor', ['Ajustes a favor','Otros']],
+];
+const LIQ_EGRESO_MERGE = [
+  ['Sueldos, SAC, cargas sociales y turnos de personal', ['Sueldos y turnos de personal','Sueldos, SAC y cargas sociales']],
+  ['Retiros de socios y entregas a personas', ['Retiros de socios/entregas','Entregas a Norma/Cristina/Jorgito/Isabel']],
+  ['Impuestos y percepciones', ['Impuestos y percepciones']],
+  ['Honorarios profesionales', ['Honorarios profesionales']],
+  ['Servicios (ABL / Aysa / Movistar / Edesur)', ['Servicios (ABL)','Servicios (ABL/Aysa/Movistar/Edesur)']],
+  ['Mantenimiento y sistemas', ['Mantenimiento','Mantenimiento y sistemas']],
+  ['Seguros', ['Seguros']],
+  ['Cuotas sindicales y cámara', ['Cuotas sindicales y cámara']],
+  ['Gastos y comisiones bancarias', ['Gastos y comisiones bancarias']],
+  ['Publicidad / GCBA', ['Publicidad / GCBA']],
+  ['Servicios administrativos', ['Servicios administrativos']],
+  ['Insumos y gastos de oficina', ['Insumos y gastos de oficina']],
+  ['Otros gastos', ['Otros gastos','Otros gastos de caja']],
+  ['Pagos por transferencia sin identificar (desde Caja)', ['Pagos']],
+  ['Faltantes y sobrantes de caja', ['Faltantes y sobrantes']],
+  ['Extras', ['Extras']],
+];
+
+// ---------- Storage ----------
+async function getLiqMonthsIndex(){
+  try{
+    const r = await window.storage.get('liq_months_index', false);
+    return r ? JSON.parse(r.value) : [];
+  }catch(e){ return []; }
+}
+async function saveLiqMonthsIndex(idx){
+  try{ await window.storage.set('liq_months_index', JSON.stringify(idx), false); }
+  catch(e){ console.error('No se pudo guardar el índice de liquidación', e); }
+}
+async function upsertLiqIndexEntry(key, label){
+  const idx = await getLiqMonthsIndex();
+  const existing = idx.find(m => m.key === key);
+  if (existing) existing.label = label; else idx.push({key, label});
+  idx.sort((a,b) => a.key.localeCompare(b.key));
+  await saveLiqMonthsIndex(idx);
+}
+async function saveLiqCaja(key, label, cajaData){
+  if (!LIQ_MONTHS[key]) LIQ_MONTHS[key] = { label, caja:null, banco:null };
+  LIQ_MONTHS[key].label = label;
+  LIQ_MONTHS[key].caja = cajaData;
+  if (!(await storageAvailable())) return;
+  try{
+    await window.storage.set('liq_caja_' + key, JSON.stringify(cajaData), false);
+    await upsertLiqIndexEntry(key, label);
+  }catch(e){
+    console.error('No se pudo guardar Caja de forma persistente', e);
+    showToast('Se importó, pero no se pudo guardar de forma persistente.', true);
+  }
+}
+async function saveLiqBanco(key, label, bancoData){
+  if (!LIQ_MONTHS[key]) LIQ_MONTHS[key] = { label, caja:null, banco:null };
+  LIQ_MONTHS[key].label = label;
+  LIQ_MONTHS[key].banco = bancoData;
+  if (!(await storageAvailable())) return;
+  try{
+    await window.storage.set('liq_banco_' + key, JSON.stringify(bancoData), false);
+    await upsertLiqIndexEntry(key, label);
+  }catch(e){
+    console.error('No se pudo guardar Banco de forma persistente', e);
+    showToast('Se importó, pero no se pudo guardar de forma persistente.', true);
+  }
+}
+async function deleteLiqMonth(key){
+  delete LIQ_MONTHS[key];
+  if (!(await storageAvailable())) return;
+  try{ await window.storage.delete('liq_caja_' + key, false); }catch(e){}
+  try{ await window.storage.delete('liq_banco_' + key, false); }catch(e){}
+  const idx = await getLiqMonthsIndex();
+  await saveLiqMonthsIndex(idx.filter(m => m.key !== key));
+}
+async function loadAllLiqMonths(){
+  if (!(await storageAvailable())) return;
+  const idx = await getLiqMonthsIndex();
+  for (const m of idx){
+    if (!LIQ_MONTHS[m.key]) LIQ_MONTHS[m.key] = { label: m.label, caja:null, banco:null };
+    LIQ_MONTHS[m.key].label = m.label;
+    try{
+      const rc = await window.storage.get('liq_caja_' + m.key, false);
+      if (rc) LIQ_MONTHS[m.key].caja = JSON.parse(rc.value);
+    }catch(e){ /* not saved yet */ }
+    try{
+      const rb = await window.storage.get('liq_banco_' + m.key, false);
+      if (rb) LIQ_MONTHS[m.key].banco = JSON.parse(rb.value);
+    }catch(e){ /* not saved yet */ }
+  }
+}
+
+// ---------- Categorización (misma lógica usada en el Excel) ----------
+function categorizeGastoCaja(desc){
+  const d = (desc||'').toLowerCase();
+  if (d.includes('abl')) return 'Servicios (ABL)';
+  if (d.includes('desinsect') || d.includes('mantenimiento') || d.includes('easy')) return 'Mantenimiento';
+  if (d.includes('honorarios')) return 'Honorarios profesionales';
+  if (d.includes('procesamiento')) return 'Servicios administrativos';
+  if (d.includes('turno') || d.includes('sueldo')) return 'Sueldos y turnos de personal';
+  if (d.includes('ivess') || d.includes('librer') || d.includes('fotocop') || d.includes('mate') || d.includes('café') || d.includes('cafe') || d.includes('sandwich')) return 'Insumos y gastos de oficina';
+  return 'Otros gastos de caja';
+}
+
+function categorizeBancoRow(desc, entrada, salida, cochera){
+  const d = (desc||'').toLowerCase();
+  if (entrada > 0){
+    if (cochera !== null && cochera !== undefined && cochera !== '') return {tipo:'Ingreso', categoria:'Cocheras (cobro directo por banco)'};
+    if (d.includes('transf. reloj') || d.includes('transf reloj')) return {tipo:'Ingreso', categoria:'Reloj (transferencia electrónica)'};
+    if (d.includes('dif. a favor') || d.includes('dif a favor')) return {tipo:'Ingreso', categoria:'Ajustes a favor'};
+    return {tipo:'Ingreso', categoria:'Otros'};
+  }
+  if (salida < 0){
+    if (d.includes('sueldo') || d.trim().startsWith('sac') || d.includes(' sac ') || d.includes('cargas sociales') || d.includes('adelanto de sueldo') || d.includes('playero')) return {tipo:'Egreso', categoria:'Sueldos, SAC y cargas sociales'};
+    if (d.includes('honorario')) return {tipo:'Egreso', categoria:'Honorarios profesionales'};
+    if (d.includes('impuesto ley') || d.includes('iva') || d.includes('iibb') || d.includes('ganancias') || d.includes('bs personales') || d.includes('bienes personales') || d.includes('percepcion') || d.includes('ingresos brutos') || d.includes('sircreb')) return {tipo:'Egreso', categoria:'Impuestos y percepciones'};
+    if (d.includes('comision') || d.includes('com. mant') || d.includes('mante de cuenta') || d.includes('gestion de sueldos') || d.includes('posnet') || d.includes('cuenta visa') || d.includes('cupones prisma')) return {tipo:'Egreso', categoria:'Gastos y comisiones bancarias'};
+    if (d.includes('abl') || d.includes('aysa') || d.includes('movistar') || d.includes('edenor') || d.includes('metrogas') || d.includes('telecentro')) return {tipo:'Egreso', categoria:'Servicios (ABL/Aysa/Movistar/Edesur)'};
+    if (d.includes('seguro')) return {tipo:'Egreso', categoria:'Seguros'};
+    if (d.includes('ages') || d.includes('cagesra') || d.includes('sindicato') || d.includes('mutual')) return {tipo:'Egreso', categoria:'Cuotas sindicales y cámara'};
+    if (d.includes('publicidad') || d.includes('gcba')) return {tipo:'Egreso', categoria:'Publicidad / GCBA'};
+    if (d.includes('entregado') || d.includes('entragado')) return {tipo:'Egreso', categoria:'Entregas a Norma/Cristina/Jorgito/Isabel'};
+    if (d.includes('ingartec') || d.includes('kenyasoft') || d.includes('ascensores')) return {tipo:'Egreso', categoria:'Mantenimiento y sistemas'};
+    return {tipo:'Egreso', categoria:'Otros gastos'};
+  }
+  return null;
+}
+
+// ---------- Parsing: hoja "Caja <Mes>" ----------
+function parseCajaWorkbook(workbook){
+  const sheetName = workbook.SheetNames.find(n => n.toLowerCase().trim().startsWith('caja '));
+  if (!sheetName){
+    throw new Error('No se encontró una hoja que empiece con "Caja " (ej. "Caja Junio").');
+  }
+  const ws = workbook.Sheets[sheetName];
+  const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:null, raw:true});
+
+  let headerIdx = -1;
+  for (let i=0;i<rows.length;i++){
+    const c0 = rows[i][0];
+    if (typeof c0 === 'string' && c0.trim().toLowerCase() === 'fecha'){ headerIdx = i; break; }
+  }
+  if (headerIdx === -1){
+    throw new Error(`No se pudo ubicar la fila de encabezados ("Fecha") en la hoja "${sheetName}".`);
+  }
+
+  let saldoInicial = 0, saldoInicialEnPoderFlor = null, saldoInicialEnCaja = null;
+  for (let i=headerIdx+1; i<Math.min(headerIdx+8, rows.length); i++){
+    const row = rows[i];
+    if (!row) continue;
+    const marker = row.slice(7,20).find(v => typeof v === 'string' && v.toLowerCase().includes('saldo al'));
+    if (marker){
+      saldoInicial = typeof row[20] === 'number' ? row[20] : 0;
+      saldoInicialEnPoderFlor = typeof row[21] === 'number' ? row[21] : null;
+      saldoInicialEnCaja = typeof row[22] === 'number' ? row[22] : null;
+      break;
+    }
+  }
+
+  const transacciones = [];
+  let currentDate = null;
+  for (let i=headerIdx+1; i<rows.length; i++){
+    const row = rows[i];
+    if (!row) continue;
+    const c0 = row[0];
+    if (typeof c0 === 'string' && c0.trim().toUpperCase() === 'TOTAL') break;
+    if (c0 instanceof Date) currentDate = c0;
+
+    const get = (idx) => { const v = row[idx]; return (v===undefined) ? null : v; };
+    const num = (idx) => { const v = get(idx); return (typeof v === 'number') ? v : 0; };
+
+    const desc = get(7);
+    const nz = get(1);
+    const entries = [];
+    if (num(2)) entries.push({categoria:'Cocheras (ticket)', tipo:'Ingreso', monto:num(2)});
+    if (num(3)) entries.push({categoria:'Reloj (ticket)', tipo:'Ingreso', monto:num(3)});
+    if (num(5)) entries.push({categoria:'Cocheras (sin ticket)', tipo:'Ingreso', monto:num(5)});
+    if (num(6)) entries.push({categoria:'Reloj (sin ticket)', tipo:'Ingreso', monto:num(6)});
+    if (num(10)) entries.push({categoria:'Cocheras', tipo:'Transferencia interna', monto:num(10)});
+    if (num(11)) entries.push({categoria:'Pagos', tipo:'Transferencia interna', monto:num(11)});
+    if (num(14)) entries.push({categoria:'Retiros de socios/entregas', tipo:'Egreso', monto:num(14)});
+    if (num(15)) entries.push({categoria:'Extras', tipo:'Egreso', monto:num(15)});
+    if (num(16)) entries.push({categoria:'Faltantes y sobrantes', tipo:'Ajuste', monto:num(16)});
+    if (num(17)) entries.push({categoria:categorizeGastoCaja(desc), tipo:'Egreso', monto:num(17)});
+    if (num(18)) entries.push({categoria:categorizeGastoCaja(desc), tipo:'Egreso', monto:num(18)});
+
+    entries.forEach(e => {
+      transacciones.push({
+        fecha: currentDate ? currentDate.toISOString().slice(0,10) : null,
+        origen: 'Caja', n_z: nz, desc: desc || '(cobro cochera/reloj del día)',
+        categoria: e.categoria, tipo: e.tipo, monto: e.monto
+      });
+    });
+  }
+
+  if (!transacciones.length){
+    throw new Error(`La hoja "${sheetName}" no tiene movimientos debajo del encabezado.`);
+  }
+
+  return { sheetName, saldoInicial, saldoInicialEnPoderFlor, saldoInicialEnCaja, transacciones };
+}
+
+// ---------- Parsing: hojas de banco (una por mes) ----------
+function parseBancoSheet(ws, sheetName){
+  const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:null, raw:true});
+  let headerIdx = -1;
+  for (let i=0;i<rows.length;i++){
+    const c0 = rows[i][0];
+    if (typeof c0 === 'string' && c0.trim().toLowerCase() === 'fecha'){ headerIdx = i; break; }
+  }
+  if (headerIdx === -1){
+    throw new Error(`No se pudo ubicar la fila de encabezados ("FECHA") en la hoja "${sheetName}".`);
+  }
+
+  let saldoInicialMarcelo = 0, saldoInicialBanco = null, diferenciaInicial = null;
+  let saldoFinalExtracto = null, diferenciaFinal = null, foundSaldoInicial = false;
+  let totalEntrada = 0, totalSalida = 0;
+
+  const transacciones = [];
+  let currentDate = null;
+
+  for (let i=headerIdx+1; i<rows.length; i++){
+    const row = rows[i];
+    if (!row) continue;
+    const desc = row[3];
+
+    if (typeof desc === 'string' && desc.trim().toLowerCase().startsWith('saldo al') && !foundSaldoInicial){
+      saldoInicialMarcelo = typeof row[6] === 'number' ? row[6] : 0;
+      saldoInicialBanco = typeof row[7] === 'number' ? row[7] : null;
+      diferenciaInicial = typeof row[8] === 'number' ? row[8] : null;
+      foundSaldoInicial = true;
+      continue;
+    }
+    if (typeof desc === 'string' && desc.trim().toUpperCase() === 'TOTALES'){
+      totalEntrada = typeof row[4] === 'number' ? row[4] : totalEntrada;
+      totalSalida = typeof row[5] === 'number' ? row[5] : totalSalida;
+      break;
+    }
+
+    const fecha = row[0];
+    if (fecha instanceof Date) currentDate = fecha;
+    const nz = row[1];
+    const cochera = row[2];
+    const entrada = typeof row[4] === 'number' ? row[4] : 0;
+    const salida = typeof row[5] === 'number' ? row[5] : 0;
+    if (typeof row[7] === 'number') saldoFinalExtracto = row[7];
+    if (typeof row[8] === 'number') diferenciaFinal = row[8];
+
+    if (!desc && !entrada && !salida) continue;
+    const cat = categorizeBancoRow(desc, entrada, salida, cochera);
+    if (!cat) continue;
+
+    transacciones.push({
+      fecha: currentDate ? currentDate.toISOString().slice(0,10) : null,
+      origen: 'Banco', n_z: nz, desc: desc,
+      categoria: cat.categoria, tipo: cat.tipo, monto: entrada + salida
+    });
+  }
+
+  return { sheetName, saldoInicialMarcelo, saldoInicialBanco, diferenciaInicial, saldoFinalExtracto, diferenciaFinal, totalEntrada, totalSalida, transacciones };
+}
+
+function parseBancoWorkbook(workbook){
+  const found = [];
+  workbook.SheetNames.forEach(name => {
+    const idx = MESES.findIndex(m => m.toLowerCase() === name.trim().toLowerCase());
+    if (idx !== -1) found.push({ monthIdx: idx, sheetName: name });
+  });
+  if (!found.length){
+    throw new Error('No se encontraron hojas con nombre de mes (Enero…Diciembre) en este archivo.');
+  }
+  return found.map(f => ({ ...f, ...parseBancoSheet(workbook.Sheets[f.sheetName], f.sheetName) }));
+}
+
+// ---------- Cálculo de la liquidación consolidada ----------
+function sumByPredicate(list, pred){
+  return list.filter(pred).reduce((s,t)=>s+t.monto,0);
+}
+
+function computeLiquidacion(entry){
+  const cajaTx = entry.caja ? entry.caja.transacciones : [];
+  const bancoTx = entry.banco ? entry.banco.transacciones : [];
+  const allTx = [...cajaTx, ...bancoTx].sort((a,b) => {
+    if (a.fecha === b.fecha) return a.origen === 'Caja' ? -1 : 1;
+    return (a.fecha||'') < (b.fecha||'') ? -1 : 1;
+  });
+
+  const ingresos = LIQ_INGRESO_MERGE.map(([label, cats]) => ({
+    label, monto: sumByPredicate(allTx, t => t.tipo==='Ingreso' && cats.includes(t.categoria))
+  }));
+  const totalIngresos = ingresos.reduce((s,x)=>s+x.monto,0);
+
+  // Nota: "Pagos" (transferencia sin identificar) y "Faltantes y sobrantes" quedaron
+  // tipificados como Transferencia interna / Ajuste (no Egreso) al categorizar, pero
+  // igual restan plata real del mes, así que acá se suman por categoría, no por tipo.
+  const egresos = LIQ_EGRESO_MERGE.map(([label, cats]) => ({
+    label, monto: sumByPredicate(allTx, t => cats.includes(t.categoria))
+  }));
+  const totalEgresos = egresos.reduce((s,x)=>s+x.monto,0);
+
+  const posicionInicial = (entry.caja ? entry.caja.saldoInicial : 0) + (entry.banco ? entry.banco.saldoInicialMarcelo : 0);
+  const resultadoNeto = totalIngresos + totalEgresos;
+  const posicionFinal = posicionInicial + resultadoNeto;
+
+  return { ingresos, egresos, totalIngresos, totalEgresos, posicionInicial, resultadoNeto, posicionFinal, allTx };
+}
+
+// ---------- Render ----------
+function renderLiqMonthSelector(){
+  const sel = document.getElementById('liqMonthSelect');
+  const keys = Object.keys(LIQ_MONTHS).sort();
+  sel.innerHTML = keys.map(k => `<option value="${k}">${LIQ_MONTHS[k].label}</option>`).join('');
+  if (liqCurrentMonthKey) sel.value = liqCurrentMonthKey;
+}
+
+function renderLiquidacionMonth(key){
+  if (!LIQ_MONTHS[key]) return;
+  liqCurrentMonthKey = key;
+  document.getElementById('liqMonthSelect').value = key;
+  const entry = LIQ_MONTHS[key];
+  const statusEl = document.getElementById('liqStatusRow');
+  const contentEl = document.getElementById('liqContent');
+
+  const hasCaja = !!entry.caja;
+  const hasBanco = !!entry.banco;
+
+  statusEl.innerHTML = `
+    <span class="liq-status-pill ${hasCaja?'ok':'missing'}">${hasCaja?'✓':'○'} Caja ${hasCaja ? '('+entry.caja.transacciones.length+' mov.)' : 'sin importar'}</span>
+    <span class="liq-status-pill ${hasBanco?'ok':'missing'}" style="margin-left:8px;">${hasBanco?'✓':'○'} Banco ${hasBanco ? '('+entry.banco.transacciones.length+' mov.)' : 'sin importar'}</span>
+  `;
+
+  if (!hasCaja && !hasBanco){
+    contentEl.innerHTML = `<div class="liq-empty-state">Todavía no importaste Caja ni Banco para "${entry.label}". Usá los botones de arriba.</div>`;
+    return;
+  }
+
+  const liq = computeLiquidacion(entry);
+
+  const fmtRows = (list) => {
+    const rows = list.filter(x=>x.monto!==0);
+    if (!rows.length) return '<div class="liq-cat-row" style="color:var(--muted);font-style:italic;">Sin movimientos</div>';
+    return rows.map(x => `<div class="liq-cat-row"><span>${x.label}</span><span class="amt">${fmt(x.monto)}</span></div>`).join('');
+  };
+
+  let notes = '';
+  if (!hasBanco || !hasCaja){
+    const falta = [!hasCaja?'Caja':null, !hasBanco?'Banco':null].filter(Boolean).join(' y ');
+    notes += `<div class="liq-note">Esta liquidación está incompleta: falta importar ${falta} de este mes. Los totales de arriba solo reflejan lo que ya importaste.</div>`;
+  }
+  if (hasBanco && entry.banco.diferenciaInicial){
+    notes += `<div class="liq-note">Diferencia pendiente de conciliar al inicio del mes (saldo según Marcelo vs. extracto bancario): ${fmt(entry.banco.diferenciaInicial)}.</div>`;
+  }
+  if (hasBanco && entry.banco.diferenciaFinal){
+    notes += `<div class="liq-note">Última diferencia registrada en el mes entre saldo según Marcelo y extracto bancario: ${fmt(entry.banco.diferenciaFinal)}.</div>`;
+  }
+
+  contentEl.innerHTML = `
+    <div class="kpis">
+      <div class="kpi" style="cursor:default;"><div class="label">Posición inicial</div><div class="value">${fmt(liq.posicionInicial)}</div></div>
+      <div class="kpi" style="cursor:default;"><div class="label">Total ingresos</div><div class="value green">${fmt(liq.totalIngresos)}</div></div>
+      <div class="kpi" style="cursor:default;"><div class="label">Total egresos</div><div class="value red">${fmt(liq.totalEgresos)}</div></div>
+      <div class="kpi" style="cursor:default;"><div class="label">Resultado neto</div><div class="value ${liq.resultadoNeto>=0?'green':'red'}">${fmt(liq.resultadoNeto)}</div></div>
+      <div class="kpi" style="cursor:default;"><div class="label">Posición final</div><div class="value">${fmt(liq.posicionFinal)}</div></div>
+    </div>
+    ${notes}
+    <div class="liq-two-col">
+      <div>
+        <div class="liq-section-title">Ingresos</div>
+        <div class="liq-cat-list">
+          ${fmtRows(liq.ingresos)}
+          <div class="liq-cat-row total"><span>TOTAL INGRESOS</span><span class="amt">${fmt(liq.totalIngresos)}</span></div>
+        </div>
+      </div>
+      <div>
+        <div class="liq-section-title">Egresos</div>
+        <div class="liq-cat-list">
+          ${fmtRows(liq.egresos)}
+          <div class="liq-cat-row total"><span>TOTAL EGRESOS</span><span class="amt">${fmt(liq.totalEgresos)}</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="liq-section-title">Movimientos (${liq.allTx.length})</div>
+    <div class="controls">
+      <input type="text" id="liqSearch" placeholder="Buscar por descripción o categoría...">
+      <select id="liqFilterOrigen">
+        <option value="">Caja + Banco</option>
+        <option value="Caja">Solo Caja</option>
+        <option value="Banco">Solo Banco</option>
+      </select>
+      <select id="liqFilterTipo">
+        <option value="">Todos los tipos</option>
+        <option value="Ingreso">Ingresos</option>
+        <option value="Egreso">Egresos</option>
+        <option value="Transferencia interna">Transferencias internas</option>
+        <option value="Ajuste">Ajustes</option>
+      </select>
+      <span class="count" id="liqCount"></span>
+    </div>
+    <div class="table-scroll">
+      <table id="liqTbl">
+        <thead>
+          <tr>
+            <th data-key="fecha">Fecha</th>
+            <th data-key="origen">Origen</th>
+            <th data-key="desc">Descripción</th>
+            <th data-key="categoria">Categoría</th>
+            <th data-key="tipo">Tipo</th>
+            <th data-key="monto" class="num">Monto</th>
+          </tr>
+        </thead>
+        <tbody id="liqTbody"></tbody>
+      </table>
+    </div>
+  `;
+
+  liqAllTx = liq.allTx;
+  document.getElementById('liqSearch').addEventListener('input', renderLiqTable);
+  document.getElementById('liqFilterOrigen').addEventListener('change', renderLiqTable);
+  document.getElementById('liqFilterTipo').addEventListener('change', renderLiqTable);
+  document.querySelectorAll('#liqTbl thead th').forEach(th => {
+    th.addEventListener('click', () => {
+      const k = th.dataset.key;
+      if (liqSortKey === k) liqSortDir *= -1; else { liqSortKey = k; liqSortDir = 1; }
+      renderLiqTable();
+    });
+  });
+  renderLiqTable();
+}
+
+function renderLiqTable(){
+  const q = (document.getElementById('liqSearch')?.value || '').trim().toLowerCase();
+  const fo = document.getElementById('liqFilterOrigen')?.value || '';
+  const ft = document.getElementById('liqFilterTipo')?.value || '';
+
+  let rows = liqAllTx.filter(t => {
+    if (q){
+      const hay = [t.desc, t.categoria, t.n_z].filter(Boolean).join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    if (fo && t.origen !== fo) return false;
+    if (ft && t.tipo !== ft) return false;
+    return true;
+  });
+
+  rows = rows.slice().sort((a,b) => {
+    let va = a[liqSortKey], vb = b[liqSortKey];
+    if (va === null || va === undefined) va = '';
+    if (vb === null || vb === undefined) vb = '';
+    if (typeof va === 'string') va = va.toLowerCase();
+    if (typeof vb === 'string') vb = vb.toLowerCase();
+    if (va < vb) return -1*liqSortDir;
+    if (va > vb) return 1*liqSortDir;
+    return 0;
+  });
+
+  const tbody = document.getElementById('liqTbody');
+  if (!tbody) return;
+  if (!rows.length){
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:24px;">Sin resultados</td></tr>`;
+    document.getElementById('liqCount').textContent = '0 movimientos';
+    return;
+  }
+  tbody.innerHTML = rows.map(t => `
+    <tr>
+      <td>${t.fecha ? new Date(t.fecha+'T00:00:00').toLocaleDateString('es-AR') : '-'}</td>
+      <td><span class="origin-badge ${t.origen.toLowerCase()}">${t.origen}</span></td>
+      <td>${t.desc || '-'}</td>
+      <td>${t.categoria}</td>
+      <td>${t.tipo}</td>
+      <td class="num">${fmt(t.monto)}</td>
+    </tr>
+  `).join('');
+  document.getElementById('liqCount').textContent = `${rows.length} movimientos`;
+}
+
+document.getElementById('liqMonthSelect').addEventListener('change', (ev) => {
+  renderLiquidacionMonth(ev.target.value);
+});
+
+document.getElementById('liqDeleteMonthBtn').addEventListener('click', async () => {
+  if (!liqCurrentMonthKey) return;
+  const label = LIQ_MONTHS[liqCurrentMonthKey].label;
+  if (!confirm(`¿Eliminar la liquidación de "${label}"? Esta acción no se puede deshacer.`)) return;
+  await deleteLiqMonth(liqCurrentMonthKey);
+  renderLiqMonthSelector();
+  const keys = Object.keys(LIQ_MONTHS).sort();
+  if (keys.length){
+    renderLiquidacionMonth(keys[keys.length-1]);
+  } else {
+    liqCurrentMonthKey = null;
+    document.getElementById('liqStatusRow').innerHTML = '';
+    document.getElementById('liqContent').innerHTML = `<div class="liq-empty-state">Todavía no importaste ningún mes. Usá los botones de arriba para importar Caja y Banco.</div>`;
+  }
+  showToast(`Se eliminó la liquidación de "${label}".`);
+});
+
+// ---------- Import: Caja ----------
+document.getElementById('liqImportCajaBtn').addEventListener('click', () => {
+  document.getElementById('liqCajaFileInput').click();
+});
+
+document.getElementById('liqCajaFileInput').addEventListener('change', async (ev) => {
+  const file = ev.target.files[0];
+  ev.target.value = '';
+  if (!file) return;
+  try{
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, {type:'array', cellDates:true});
+    const parsed = parseCajaWorkbook(wb);
+    pendingLiqCaja = { ...parsed, filename: file.name };
+    openLiqCajaModal(file.name, parsed.sheetName);
+  }catch(err){
+    showToast('Error al leer el archivo de Caja: ' + err.message, true);
+  }
+});
+
+function openLiqCajaModal(filename, sheetName){
+  document.getElementById('liqCajaModalFile').textContent = `${filename} — hoja "${sheetName}"`;
+  const monthSel = document.getElementById('liqCajaModalMonth');
+  monthSel.innerHTML = MESES.map((m,i) => `<option value="${i}">${m}</option>`).join('');
+  const guessedFromSheet = MESES.findIndex(m => sheetName.toLowerCase().includes(m.toLowerCase()));
+  const guessFromFile = guessMonthYearFromFilename(filename);
+  const monthIdx = guessedFromSheet !== -1 ? guessedFromSheet : (guessFromFile.monthIdx ?? new Date().getMonth());
+  const year = guessFromFile.year ?? new Date().getFullYear();
+  monthSel.value = monthIdx;
+  document.getElementById('liqCajaModalYear').value = year;
+  document.getElementById('liqCajaModalError').classList.remove('show');
+  document.getElementById('liqCajaModal').classList.add('open');
+  document.getElementById('overlay').classList.add('open');
+}
+function closeLiqCajaModal(){
+  document.getElementById('liqCajaModal').classList.remove('open');
+  document.getElementById('overlay').classList.remove('open');
+  pendingLiqCaja = null;
+}
+document.getElementById('liqCajaModalCancel').addEventListener('click', closeLiqCajaModal);
+document.getElementById('liqCajaModalConfirm').addEventListener('click', async () => {
+  if (!pendingLiqCaja) return;
+  const monthIdx = parseInt(document.getElementById('liqCajaModalMonth').value);
+  const year = parseInt(document.getElementById('liqCajaModalYear').value);
+  if (!year || year < 2000 || year > 2100){
+    const e = document.getElementById('liqCajaModalError');
+    e.textContent = 'Ingresá un año válido.'; e.classList.add('show'); return;
+  }
+  const key = `${year}-${String(monthIdx+1).padStart(2,'0')}`;
+  const label = `${MESES[monthIdx]} ${year}`;
+  if (LIQ_MONTHS[key] && LIQ_MONTHS[key].caja && !confirm(`Ya hay datos de Caja cargados para "${label}". ¿Reemplazarlos?`)){
+    return;
+  }
+  const { filename, sheetName, ...cajaData } = pendingLiqCaja;
+  await saveLiqCaja(key, label, cajaData);
+  closeLiqCajaModal();
+  renderLiqMonthSelector();
+  renderLiquidacionMonth(key);
+  showToast(`Se importó Caja de "${label}" (${cajaData.transacciones.length} movimientos).`);
+});
+
+// ---------- Import: Banco (puede traer varios meses) ----------
+document.getElementById('liqImportBancoBtn').addEventListener('click', () => {
+  document.getElementById('liqBancoFileInput').click();
+});
+
+document.getElementById('liqBancoFileInput').addEventListener('change', async (ev) => {
+  const file = ev.target.files[0];
+  ev.target.value = '';
+  if (!file) return;
+  try{
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, {type:'array', cellDates:true});
+    const monthsFound = parseBancoWorkbook(wb);
+    pendingLiqBanco = { monthsFound, filename: file.name };
+    openLiqBancoModal(file.name, monthsFound);
+  }catch(err){
+    showToast('Error al leer el archivo de Banco: ' + err.message, true);
+  }
+});
+
+function openLiqBancoModal(filename, monthsFound){
+  document.getElementById('liqBancoModalFile').textContent = filename;
+  const list = document.getElementById('liqBancoModalChecklist');
+  list.innerHTML = monthsFound.map((m,i) => `
+    <label><input type="checkbox" data-idx="${i}" checked> ${MESES[m.monthIdx]} (hoja "${m.sheetName}", ${m.transacciones.length} mov.)</label>
+  `).join('');
+  const guess = guessMonthYearFromFilename(filename);
+  document.getElementById('liqBancoModalYear').value = guess.year ?? new Date().getFullYear();
+  document.getElementById('liqBancoModalError').classList.remove('show');
+  document.getElementById('liqBancoModal').classList.add('open');
+  document.getElementById('overlay').classList.add('open');
+}
+function closeLiqBancoModal(){
+  document.getElementById('liqBancoModal').classList.remove('open');
+  document.getElementById('overlay').classList.remove('open');
+  pendingLiqBanco = null;
+}
+document.getElementById('liqBancoModalCancel').addEventListener('click', closeLiqBancoModal);
+document.getElementById('liqBancoModalConfirm').addEventListener('click', async () => {
+  if (!pendingLiqBanco) return;
+  const year = parseInt(document.getElementById('liqBancoModalYear').value);
+  if (!year || year < 2000 || year > 2100){
+    const e = document.getElementById('liqBancoModalError');
+    e.textContent = 'Ingresá un año válido.'; e.classList.add('show'); return;
+  }
+  const checks = Array.from(document.querySelectorAll('#liqBancoModalChecklist input[type=checkbox]'));
+  const selected = checks.filter(c => c.checked).map(c => parseInt(c.dataset.idx));
+  if (!selected.length){
+    const e = document.getElementById('liqBancoModalError');
+    e.textContent = 'Tildá al menos un mes para importar.'; e.classList.add('show'); return;
+  }
+  let lastKey = null;
+  const importedLabels = [];
+  for (const idx of selected){
+    const m = pendingLiqBanco.monthsFound[idx];
+    const key = `${year}-${String(m.monthIdx+1).padStart(2,'0')}`;
+    const label = `${MESES[m.monthIdx]} ${year}`;
+    if (LIQ_MONTHS[key] && LIQ_MONTHS[key].banco){
+      if (!confirm(`Ya hay datos de Banco cargados para "${label}". ¿Reemplazarlos?`)) continue;
+    }
+    const { monthIdx, sheetName, ...bancoData } = m;
+    await saveLiqBanco(key, label, bancoData);
+    lastKey = key;
+    importedLabels.push(label);
+  }
+  closeLiqBancoModal();
+  renderLiqMonthSelector();
+  if (lastKey) renderLiquidacionMonth(lastKey);
+  if (importedLabels.length){
+    showToast(`Se importó Banco de: ${importedLabels.join(', ')}.`);
+  }
+});
+
+// ---------- Init ----------
+(async function init(){
+  await loadAllMonths();
+  renderMonthSelector();
+  const keys = Object.keys(MONTHS).sort();
+  switchMonth(keys[keys.length-1]);
+
+  await loadAllLiqMonths();
+  renderLiqMonthSelector();
+  const liqKeys = Object.keys(LIQ_MONTHS).sort();
+  if (liqKeys.length){
+    renderLiquidacionMonth(liqKeys[liqKeys.length-1]);
+  } else {
+    document.getElementById('liqContent').innerHTML = `<div class="liq-empty-state">Todavía no importaste ningún mes. Usá los botones de arriba para importar Caja y Banco.</div>`;
+  }
+})();
+</script>
+</body>
+</html>
